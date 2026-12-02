@@ -4,7 +4,11 @@ import { subscribeSharedDoc } from '../../../services/firestore/sharedDocSubscri
 import { useSiteConfigStore } from '../../../store/siteConfigStore';
 import { usePlayerIdentityStore } from '../../../store/usePlayerIdentityStore';
 import { getPlayerIds, getPlayerDisplayName } from '../../auth/playerIds';
-import type { SyncPresenceDoc, SyncPresenceState } from '../sync/components/SyncPresenceBeacon';
+import {
+  hasSiteSessionCrossedMidnight,
+  type SyncPresenceDoc,
+  type SyncPresenceState,
+} from '../sync/components/SyncPresenceBeacon';
 import {
   subscribeToWordDuelRoom,
   startInvite,
@@ -57,15 +61,19 @@ export function useWordDuel() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [todayKey, setTodayKey] = useState<string>(() => getDailyScoreDateKey());
+  const [sessionCrossedMidnight, setSessionCrossedMidnight] = useState<boolean>(() =>
+    hasSiteSessionCrossedMidnight()
+  );
   const warmedUpRef = useRef(false);
   const rematchResetTriggeredRef = useRef(false);
 
-  // Vira a chave do dia exatamente à meia-noite de Brasília se a aba ficar aberta
+  // Detecta a virada da meia-noite com a tela aberta para manter o placar ativo enquanto jogam
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const scheduleNextReset = () => {
       const waitMs = getMsUntilNextDailyReset();
       timer = setTimeout(() => {
+        setSessionCrossedMidnight(true);
         setTodayKey(getDailyScoreDateKey());
         scheduleNextReset();
       }, waitMs);
@@ -178,8 +186,17 @@ export function useWordDuel() {
     warmupWordDuelGuess(roomId, myPlayerId, siteId);
   }, [isPlayer, status, roomId, myPlayerId, siteId]);
 
+  const allowMidnightCarryOver =
+    sessionCrossedMidnight || hasSiteSessionCrossedMidnight() || partnerPresence !== 'offline';
+
   const dailyScore = useMemo(() => {
-    const resolved = resolveEffectiveDailyScore(room?.dailyScore, p1Id, p2Id, todayKey);
+    const resolved = resolveEffectiveDailyScore(
+      room?.dailyScore,
+      p1Id,
+      p2Id,
+      todayKey,
+      allowMidnightCarryOver
+    );
     return {
       date: resolved.date,
       myWins: isP1 ? resolved.p1Wins : resolved.p2Wins,
@@ -188,7 +205,7 @@ export function useWordDuel() {
       previousPartnerWins: isP1 ? resolved.previousP2Wins : resolved.previousP1Wins,
       lastWinnerId: resolved.lastWinnerId,
     };
-  }, [room?.dailyScore, p1Id, p2Id, todayKey, isP1]);
+  }, [room?.dailyScore, p1Id, p2Id, todayKey, allowMidnightCarryOver, isP1]);
 
   // Ações
   const handleStartDuel = useCallback(async () => {

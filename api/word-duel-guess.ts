@@ -369,6 +369,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     ? db.collection('sites').doc(resolvedSiteId).collection('word_duel_secrets').doc(roomId)
     : db.collection('word_duel_secrets').doc(roomId);
 
+  const presenceDocRef = isSiteLayout
+    ? db.collection('sites').doc(resolvedSiteId).collection('sync_presence').doc(roomId)
+    : db.collection('sync_presence').doc(roomId);
+
   try {
     let responseResult: {
       success: boolean;
@@ -386,9 +390,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     let transactionError: { status: number; message: string; error: string } | null = null;
 
     await db.runTransaction(async (t) => {
-      const [roomSnap, secretsSnap] = await Promise.all([
+      const [roomSnap, secretsSnap, presenceSnap] = await Promise.all([
         t.get(roomDocRef),
         t.get(secretsDocRef),
+        t.get(presenceDocRef),
       ]);
 
       if (!roomSnap.exists || !secretsSnap.exists) {
@@ -439,28 +444,50 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       const nextTurn = isP1 ? p2Id : p1Id;
 
       if (isWin) {
-        // Vitória: encerra a rodada, revela ambas as palavras e atualiza o placar do dia (reset à meia-noite)
+        // Vitória: encerra a rodada, revela ambas as palavras e atualiza o placar do dia.
+        // Regra de virada de dia: se os jogadores atravessaram a meia-noite online/jogando
+        // (sessão contínua < 12h com presença ativa), o placar continua contando até ambos
+        // fecharem o site; só reinicia em um novo dia após ambos terem saído.
         const p1Revealed = secretsData.p1Secret || null;
         const p2Revealed = secretsData.p2Secret || null;
 
         const todayKey = getDailyScoreDateKeyServer();
+        const nowMs = Date.now();
         const existingScore = roomData.dailyScore as Partial<DailyScoreRecord> | undefined;
         const isSameDay = existingScore?.date === todayKey;
-        const baseP1 = isSameDay && typeof existingScore?.p1Wins === 'number' && existingScore.p1Wins >= 0
+        const presenceData = presenceSnap.exists ? presenceSnap.data() || {} : {};
+        const p1LastSeen = (presenceData.lastSeen as Record<string, number> | undefined)?.[p1Id];
+        const p2LastSeen = (presenceData.lastSeen as Record<string, number> | undefined)?.[p2Id];
+        const p1State = (presenceData.presence as Record<string, string> | undefined)?.[p1Id];
+        const p2State = (presenceData.presence as Record<string, string> | undefined)?.[p2Id];
+        const anyPlayerActive =
+          (!!p1State && p1State !== 'offline' && typeof p1LastSeen === 'number' && nowMs - p1LastSeen <= 60_000) ||
+          (!!p2State && p2State !== 'offline' && typeof p2LastSeen === 'number' && nowMs - p2LastSeen <= 60_000);
+        const isRecentScore =
+          typeof existingScore?.updatedAt === 'number' && nowMs - existingScore.updatedAt <= 12 * 60 * 60 * 1000;
+        const hasCarryOverPoints =
+          ((typeof existingScore?.p1Wins === 'number' && existingScore.p1Wins > 0) ||
+            (typeof existingScore?.p2Wins === 'number' && existingScore.p2Wins > 0)) &&
+          anyPlayerActive &&
+          isRecentScore;
+
+        const keepExistingScore = isSameDay || hasCarryOverPoints;
+        const effectiveScoreDate = isSameDay ? todayKey : (hasCarryOverPoints && existingScore?.date ? existingScore.date : todayKey);
+        const baseP1 = keepExistingScore && typeof existingScore?.p1Wins === 'number' && existingScore.p1Wins >= 0
           ? existingScore.p1Wins
           : 0;
-        const baseP2 = isSameDay && typeof existingScore?.p2Wins === 'number' && existingScore.p2Wins >= 0
+        const baseP2 = keepExistingScore && typeof existingScore?.p2Wins === 'number' && existingScore.p2Wins >= 0
           ? existingScore.p2Wins
           : 0;
 
         const dailyScore: DailyScoreRecord = {
-          date: todayKey,
+          date: effectiveScoreDate,
           p1Wins: isP1 ? baseP1 + 1 : baseP1,
           p2Wins: isP1 ? baseP2 : baseP2 + 1,
           previousP1Wins: baseP1,
           previousP2Wins: baseP2,
           lastWinnerId: player,
-          updatedAt: Date.now(),
+          updatedAt: nowMs,
         };
 
         t.update(roomDocRef, {

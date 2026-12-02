@@ -1,10 +1,11 @@
 import type { WordDuelDailyScore } from './types';
 
 export const DAILY_SCORE_TIMEZONE = 'America/Sao_Paulo';
+export const PRESENCE_OFFLINE_THRESHOLD_MS = 25_000;
 
 /**
  * Retorna a chave do dia atual no formato YYYY-MM-DD (horário de Brasília),
- * garantindo que ambos os jogadores e o servidor virem o placar juntos à meia-noite.
+ * garantindo que ambos os jogadores e o servidor usem o mesmo dia civil.
  */
 export function getDailyScoreDateKey(now: Date = new Date()): string {
   try {
@@ -35,7 +36,6 @@ export function getDailyScoreDateKey(now: Date = new Date()): string {
 
 /**
  * Calcula quantos milissegundos faltam para a próxima meia-noite no fuso de Brasília.
- * Usado para zerar automaticamente o placar exibido caso a tela fique aberta na virada do dia.
  */
 export function getMsUntilNextDailyReset(now: Date = new Date()): number {
   try {
@@ -64,6 +64,19 @@ export function getMsUntilNextDailyReset(now: Date = new Date()): number {
   }
 }
 
+/**
+ * Retorna true se o jogador está offline no documento de presença (ou sem heartbeat há >25s).
+ */
+export function isPresencePlayerOffline(
+  presenceState: string | undefined,
+  lastSeen: number | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!presenceState || presenceState === 'offline') return true;
+  if (typeof lastSeen !== 'number' || !Number.isFinite(lastSeen)) return true;
+  return nowMs - lastSeen > PRESENCE_OFFLINE_THRESHOLD_MS;
+}
+
 export interface ResolvedDailyScore {
   date: string;
   p1Wins: number;
@@ -74,16 +87,25 @@ export interface ResolvedDailyScore {
 }
 
 /**
- * Normaliza o placar do Firestore para a data atual.
- * Se o registro salvo for de um dia anterior, retorna tudo zerado (0 x 0).
+ * Normaliza o placar do Firestore para a exibição atual.
+ * - No mesmo dia: retorna os pontos do dia.
+ * - Em dia diferente: se `allowMidnightCarryOver` for true (sessão ativa atravessou a meia-noite),
+ *   preserva o placar em andamento até que ambos fechem o site; caso contrário, retorna 0 x 0.
  */
 export function resolveEffectiveDailyScore(
   dailyScore: WordDuelDailyScore | null | undefined,
   p1Id: string,
   p2Id: string,
-  todayKey: string = getDailyScoreDateKey()
+  todayKey: string = getDailyScoreDateKey(),
+  allowMidnightCarryOver: boolean = false
 ): ResolvedDailyScore {
-  if (!dailyScore || dailyScore.date !== todayKey) {
+  const isSameDay = !!dailyScore && dailyScore.date === todayKey;
+  const hasPoints =
+    !!dailyScore &&
+    ((typeof dailyScore.p1Wins === 'number' && dailyScore.p1Wins > 0) ||
+      (typeof dailyScore.p2Wins === 'number' && dailyScore.p2Wins > 0));
+
+  if (!dailyScore || (!isSameDay && !(allowMidnightCarryOver && hasPoints))) {
     return {
       date: todayKey,
       p1Wins: 0,
@@ -112,7 +134,7 @@ export function resolveEffectiveDailyScore(
       : fallbackPrevP2;
 
   return {
-    date: todayKey,
+    date: dailyScore.date,
     p1Wins,
     p2Wins,
     previousP1Wins,
