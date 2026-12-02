@@ -79,6 +79,7 @@ export async function startInvite(
       p1Guesses: [],
       p2Guesses: [],
       liveDraft: {},
+      rematchReady: {},
       winnerId: null,
       p1RevealedWord: null,
       p2RevealedWord: null,
@@ -166,6 +167,7 @@ export async function leaveGameRoom(
     if (status === 'lobby' || status === 'round_over') {
       await updateDoc(docRef, {
         status: 'lobby',
+        rematchReady: {},
         leftBy: null,
         leftAt: null,
         updatedAt: serverTimestamp(),
@@ -197,6 +199,7 @@ export async function forceEndGameRoom(roomId: string, siteId?: string): Promise
       p1Guesses: [],
       p2Guesses: [],
       liveDraft: {},
+      rematchReady: {},
       winnerId: null,
       p1RevealedWord: null,
       p2RevealedWord: null,
@@ -369,6 +372,21 @@ export async function recoverDuelingTransition(roomId: string, siteId?: string):
     // best-effort: pode falhar se regras de segurança não permitirem
     // (nesse caso a API já deveria ter feito a recuperação)
   }
+}
+
+/**
+ * Marca que o jogador clicou em "Jogar revanche" na tela final.
+ */
+export async function markRematchReady(
+  roomId: string,
+  player: string,
+  siteId?: string
+): Promise<void> {
+  const docRef = siteDoc('word_duel_rooms', roomId, siteId);
+  await updateDoc(docRef, {
+    [`rematchReady.${player}`]: true,
+    updatedAt: serverTimestamp(),
+  });
 }
 
 /**

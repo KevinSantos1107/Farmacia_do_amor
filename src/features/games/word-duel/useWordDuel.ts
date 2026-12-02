@@ -18,6 +18,7 @@ import {
   submitSecretWord,
   submitGuess,
   warmupWordDuelGuess,
+  markRematchReady,
   resetWordDuel,
   recoverDuelingTransition,
 } from './wordDuelService';
@@ -57,6 +58,7 @@ export function useWordDuel() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [todayKey, setTodayKey] = useState<string>(() => getDailyScoreDateKey());
   const warmedUpRef = useRef(false);
+  const rematchResetTriggeredRef = useRef(false);
 
   // Vira a chave do dia exatamente à meia-noite de Brasília se a aba ficar aberta
   useEffect(() => {
@@ -161,6 +163,8 @@ export function useWordDuel() {
 
   const myRevealedSecret = isP1 ? room?.p1RevealedWord : room?.p2RevealedWord;
   const partnerRevealedSecret = isP1 ? room?.p2RevealedWord : room?.p1RevealedWord;
+  const myRematchReady = status === 'round_over' && !!room?.rematchReady?.[myPlayerId];
+  const partnerRematchReady = status === 'round_over' && !!room?.rematchReady?.[partnerId];
 
   // Pré-aquece /api/word-duel-guess assim que o duelo entra em preparação ou batalha
   useEffect(() => {
@@ -329,14 +333,42 @@ export function useWordDuel() {
     [roomId, myPlayerId, siteId]
   );
 
+  // Reseta a trava de revanche quando sai do estado round_over; quando ambos estão prontos,
+  // o anfitrião (ou p1) dispara o reset único da rodada.
+  useEffect(() => {
+    if (status !== 'round_over') {
+      rematchResetTriggeredRef.current = false;
+      return;
+    }
+    if (!myRematchReady || !partnerRematchReady || rematchResetTriggeredRef.current) return;
+    const designatedResetter = room?.hostId || p1Id;
+    if (designatedResetter !== myPlayerId) return;
+
+    rematchResetTriggeredRef.current = true;
+    resetWordDuel(roomId, myPlayerId, siteId).then((res) => {
+      if (!res.success) {
+        rematchResetTriggeredRef.current = false;
+        setErrorMsg(res.error || 'Erro ao reiniciar');
+      }
+    }).catch(() => {
+      rematchResetTriggeredRef.current = false;
+    });
+  }, [status, myRematchReady, partnerRematchReady, room?.hostId, p1Id, myPlayerId, roomId, siteId]);
+
   const playAgain = useCallback(async (): Promise<boolean> => {
+    if (myRematchReady) return true;
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
-      const res = await resetWordDuel(roomId, myPlayerId, siteId);
-      if (!res.success) {
-        setErrorMsg(res.error || 'Erro ao reiniciar');
-        return false;
+      await markRematchReady(roomId, myPlayerId, siteId);
+      if (partnerRematchReady && !rematchResetTriggeredRef.current) {
+        rematchResetTriggeredRef.current = true;
+        const res = await resetWordDuel(roomId, myPlayerId, siteId);
+        if (!res.success) {
+          rematchResetTriggeredRef.current = false;
+          setErrorMsg(res.error || 'Erro ao reiniciar');
+          return false;
+        }
       }
       return true;
     } catch (err: unknown) {
@@ -346,7 +378,7 @@ export function useWordDuel() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [roomId, myPlayerId, siteId]);
+  }, [myRematchReady, partnerRematchReady, roomId, myPlayerId, siteId]);
 
   return {
     roomId,
@@ -380,6 +412,8 @@ export function useWordDuel() {
     isWinner,
     myRevealedSecret,
     partnerRevealedSecret,
+    myRematchReady,
+    partnerRematchReady,
     dailyScore,
     leftBy: room?.leftBy || null,
     leftAt: room?.leftAt || null,

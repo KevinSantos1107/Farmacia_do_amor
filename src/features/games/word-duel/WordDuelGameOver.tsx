@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { Trophy, RotateCcw, Swords, Crown, Flame, Clock, ArrowLeft } from 'lucide-react';
+import { Trophy, Repeat, Swords, Crown, Flame, Clock, ArrowLeft } from 'lucide-react';
 import { Confetti } from '../word/Confetti';
+import { WaitingFor } from '../sync/components/WaitingFor';
 import { getModalPortalTarget } from '../../../shared/utils/portal';
 import { cn } from '../../../shared/utils/cn';
 
@@ -10,6 +11,8 @@ interface WordDuelGameOverProps {
   isOpen: boolean;
   isWinner: boolean;
   winnerDisplayName: string;
+  myPlayerId?: string;
+  partnerId?: string;
   myDisplayName?: string;
   partnerDisplayName: string;
   myAvatar?: string;
@@ -18,6 +21,8 @@ interface WordDuelGameOverProps {
   partnerAttempts: number;
   myRevealedSecret: string | null;
   partnerRevealedSecret: string | null;
+  myRematchReady?: boolean;
+  partnerRematchReady?: boolean;
   dailyScore?: {
     myWins: number;
     partnerWins: number;
@@ -80,6 +85,8 @@ export function WordDuelGameOver({
   isOpen,
   isWinner,
   winnerDisplayName,
+  myPlayerId = 'me',
+  partnerId = 'partner',
   myDisplayName = 'Você',
   partnerDisplayName,
   myAvatar,
@@ -88,6 +95,8 @@ export function WordDuelGameOver({
   partnerAttempts,
   myRevealedSecret,
   partnerRevealedSecret,
+  myRematchReady = false,
+  partnerRematchReady = false,
   dailyScore,
   onPlayAgain,
   onBackToLobby,
@@ -432,22 +441,49 @@ export function WordDuelGameOver({
             </div>
           </div>
 
-          {/* ── AÇÕES ────────────────────────────────────────────────────────────── */}
-          <div className="w-full flex flex-col gap-2">
+          {/* ── AÇÕES (mesmo estilo e mecânica de confirmação do Sincronia) ──────── */}
+          <div className="w-full flex flex-col items-center gap-3.5">
             <button
               onClick={onPlayAgain}
-              disabled={isSubmitting}
-              className="w-full flex items-center justify-center gap-2 py-3.5 px-6 bg-gradient-to-r from-amber-500 via-rose-500 to-pink-500 hover:brightness-110 active:scale-[0.98] text-white font-bold rounded-2xl shadow-lg shadow-rose-500/25 transition-all disabled:opacity-50 cursor-pointer"
+              disabled={myRematchReady || isSubmitting}
+              className={cn(
+                'w-full flex items-center justify-center gap-2 py-4 px-6 rounded-2xl font-bold text-base transition-all active:scale-95 shadow-lg relative overflow-hidden group',
+                myRematchReady || isSubmitting
+                  ? 'bg-white/10 text-white/50 cursor-not-allowed'
+                  : 'text-white cursor-pointer'
+              )}
+              style={
+                !myRematchReady && !isSubmitting
+                  ? {
+                      background:
+                        'linear-gradient(135deg, var(--theme-primary) 0%, var(--theme-accent, var(--theme-primary)) 100%)',
+                    }
+                  : {}
+              }
+              aria-label="Jogar revanche"
             >
-              <RotateCcw className="w-5 h-5" />
-              {isSubmitting ? 'Preparando...' : isWinner ? 'Jogar de Novo' : 'Pedir Revanche'}
+              {!myRematchReady && !isSubmitting && (
+                <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+              )}
+              <span className="relative flex items-center gap-2">
+                <Repeat className="w-5 h-5" />
+                Jogar revanche
+              </span>
             </button>
+
+            <WaitingFor
+              items={[
+                { id: myPlayerId, name: myDisplayName, avatarUrl: myAvatar, done: myRematchReady },
+                { id: partnerId, name: partnerDisplayName, avatarUrl: partnerAvatar, done: partnerRematchReady },
+              ]}
+              label="Prontos:"
+            />
 
             {onBackToLobby && (
               <button
                 onClick={onBackToLobby}
                 disabled={isSubmitting}
-                className="w-full flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold text-white/55 hover:text-white/90 hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-40"
+                className="w-full flex items-center justify-center gap-1.5 py-2 px-4 text-xs font-semibold text-white/55 hover:text-white/90 hover:bg-white/5 rounded-xl transition-all cursor-pointer disabled:opacity-40"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Voltar ao Lobby

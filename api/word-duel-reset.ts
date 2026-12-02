@@ -254,6 +254,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           p1Guesses: [],
           p2Guesses: [],
           liveDraft: {},
+          rematchReady: {},
           winnerId: null,
           p1RevealedWord: null,
           p2RevealedWord: null,

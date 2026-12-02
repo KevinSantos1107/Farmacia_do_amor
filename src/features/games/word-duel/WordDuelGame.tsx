@@ -38,6 +38,8 @@ export function WordDuelGame({ registerLeaveGame }: WordDuelGameProps = {}) {
     isWinner,
     myRevealedSecret,
     partnerRevealedSecret,
+    myRematchReady,
+    partnerRematchReady,
     dailyScore,
     leftBy,
     leftAt,
@@ -192,6 +194,8 @@ export function WordDuelGame({ registerLeaveGame }: WordDuelGameProps = {}) {
         isOpen={showGameOver}
         isWinner={isWinner}
         winnerDisplayName={winnerDisplayName}
+        myPlayerId={myPlayerId}
+        partnerId={partnerId}
         myDisplayName={myDisplayName}
         partnerDisplayName={partnerDisplayName}
         myAvatar={playerAvatar}
@@ -200,6 +204,8 @@ export function WordDuelGame({ registerLeaveGame }: WordDuelGameProps = {}) {
         partnerAttempts={partnerGuesses.length}
         myRevealedSecret={myRevealedSecret ?? null}
         partnerRevealedSecret={partnerRevealedSecret ?? null}
+        myRematchReady={myRematchReady}
+        partnerRematchReady={partnerRematchReady}
         dailyScore={dailyScore}
         onPlayAgain={playAgain}
         onBackToLobby={forceEndGame}

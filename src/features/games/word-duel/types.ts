@@ -46,6 +46,7 @@ export interface WordDuelRoom {
   p1RevealedWord: string | null;
   p2RevealedWord: string | null;
   dailyScore?: WordDuelDailyScore | null;
+  rematchReady?: Record<string, boolean>;
   leftBy?: string | null;
   leftAt?: number | null;
   updatedAt?: unknown;
