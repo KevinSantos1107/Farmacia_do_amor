@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Swords } from 'lucide-react';
+import { DailyScorePill } from './DailyScorePill';
 import type { SyncPresenceState } from '../sync/components/SyncPresenceBeacon';
 
 interface WordDuelLobbyProps {
@@ -18,6 +19,10 @@ interface WordDuelLobbyProps {
   partnerAvatar?: string;
   partnerPresence?: SyncPresenceState;
   isInviting?: boolean;
+  dailyScore?: {
+    myWins: number;
+    partnerWins: number;
+  };
   onStart: () => Promise<void>;
   onCancelInvite?: () => Promise<void>;
   isSubmitting?: boolean;
@@ -30,6 +35,7 @@ export function WordDuelLobby({
   partnerAvatar,
   partnerPresence = 'offline',
   isInviting = false,
+  dailyScore,
   onStart,
   onCancelInvite,
 }: WordDuelLobbyProps) {
@@ -92,6 +98,16 @@ export function WordDuelLobby({
 
           <PlayerBadge name={partnerName} presence={partnerPresence} avatarUrl={partnerAvatar} />
         </div>
+
+        {/* Placar Minimalista do Dia (zera à meia-noite) */}
+        {dailyScore && (
+          <DailyScorePill
+            myName={playerName}
+            partnerName={partnerName}
+            myWins={dailyScore.myWins}
+            partnerWins={dailyScore.partnerWins}
+          />
+        )}
 
         {/* Actions — botão único de duelo */}
         <div className="flex flex-col gap-3 w-full max-w-sm">

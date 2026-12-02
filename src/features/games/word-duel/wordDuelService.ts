@@ -15,7 +15,7 @@ import { subscribeSharedDoc } from '../../../services/firestore/sharedDocSubscri
 import { auth } from '../../../services/firebase/config';
 import { waitForAuth } from '../../../services/records/common';
 import { ensurePlayerLink } from '../../auth/playerLinkSync';
-import type { WordDuelRoom } from './types';
+import type { WordDuelDailyScore, WordDuelRoom } from './types';
 
 /**
  * Escuta atualizações em tempo real da sala do Modo Duelo (listener compartilhado).
@@ -305,6 +305,26 @@ export async function submitSecretWord(
 }
 
 /**
+ * Pré-aquece a função serverless /api/word-duel-guess em segundo plano
+ * para eliminar o cold start e cachear JWKS + vínculo do jogador antes do 1º palpite.
+ */
+export async function warmupWordDuelGuess(
+  roomId: string,
+  player: string,
+  siteId?: string
+): Promise<void> {
+  try {
+    await postWordDuelApi(
+      '/api/word-duel-guess',
+      { roomId, player, siteId, warmup: true },
+      'Warmup falhou.'
+    );
+  } catch {
+    // best-effort silencioso
+  }
+}
+
+/**
  * Envia um palpite (tentativa de decifrar a palavra do adversário).
  */
 export async function submitGuess(
@@ -318,11 +338,13 @@ export async function submitGuess(
   states?: ('correct' | 'present' | 'absent')[];
   row?: { letter: string; state: 'correct' | 'present' | 'absent' }[];
   isWin?: boolean;
+  dailyScore?: WordDuelDailyScore;
 }> {
   return postWordDuelApi<{
     states?: ('correct' | 'present' | 'absent')[];
     row?: { letter: string; state: 'correct' | 'present' | 'absent' }[];
     isWin?: boolean;
+    dailyScore?: WordDuelDailyScore;
   }>('/api/word-duel-guess', { roomId, player, guess, siteId }, 'Falha ao enviar tentativa.');
 }
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { siteDoc, getCurrentSiteId } from '../../../services/firestore/paths';
 import { subscribeSharedDoc } from '../../../services/firestore/sharedDocSubscription';
 import { useSiteConfigStore } from '../../../store/siteConfigStore';
@@ -17,10 +17,16 @@ import {
   returnToGameRoom,
   submitSecretWord,
   submitGuess,
+  warmupWordDuelGuess,
   resetWordDuel,
   recoverDuelingTransition,
 } from './wordDuelService';
-import type { WordDuelRoom } from './types';
+import {
+  getDailyScoreDateKey,
+  getMsUntilNextDailyReset,
+  resolveEffectiveDailyScore,
+} from './dailyScore';
+import type { WordDuelDailyScore, WordDuelRoom } from './types';
 import type { LetterCell } from '../word/types';
 
 export function useWordDuel() {
@@ -49,6 +55,24 @@ export function useWordDuel() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [todayKey, setTodayKey] = useState<string>(() => getDailyScoreDateKey());
+  const warmedUpRef = useRef(false);
+
+  // Vira a chave do dia exatamente à meia-noite de Brasília se a aba ficar aberta
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNextReset = () => {
+      const waitMs = getMsUntilNextDailyReset();
+      timer = setTimeout(() => {
+        setTodayKey(getDailyScoreDateKey());
+        scheduleNextReset();
+      }, waitMs);
+    };
+    scheduleNextReset();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   // Escuta a sala do duelo
   useEffect(() => {
@@ -137,6 +161,30 @@ export function useWordDuel() {
 
   const myRevealedSecret = isP1 ? room?.p1RevealedWord : room?.p2RevealedWord;
   const partnerRevealedSecret = isP1 ? room?.p2RevealedWord : room?.p1RevealedWord;
+
+  // Pré-aquece /api/word-duel-guess assim que o duelo entra em preparação ou batalha
+  useEffect(() => {
+    if (!isPlayer) return;
+    if (status !== 'waiting_words' && status !== 'dueling') {
+      warmedUpRef.current = false;
+      return;
+    }
+    if (warmedUpRef.current) return;
+    warmedUpRef.current = true;
+    warmupWordDuelGuess(roomId, myPlayerId, siteId);
+  }, [isPlayer, status, roomId, myPlayerId, siteId]);
+
+  const dailyScore = useMemo(() => {
+    const resolved = resolveEffectiveDailyScore(room?.dailyScore, p1Id, p2Id, todayKey);
+    return {
+      date: resolved.date,
+      myWins: isP1 ? resolved.p1Wins : resolved.p2Wins,
+      partnerWins: isP1 ? resolved.p2Wins : resolved.p1Wins,
+      previousMyWins: isP1 ? resolved.previousP1Wins : resolved.previousP2Wins,
+      previousPartnerWins: isP1 ? resolved.previousP2Wins : resolved.previousP1Wins,
+      lastWinnerId: resolved.lastWinnerId,
+    };
+  }, [room?.dailyScore, p1Id, p2Id, todayKey, isP1]);
 
   // Ações
   const handleStartDuel = useCallback(async () => {
@@ -253,6 +301,7 @@ export function useWordDuel() {
       states?: ('correct' | 'present' | 'absent')[];
       row?: LetterCell[];
       isWin?: boolean;
+      dailyScore?: WordDuelDailyScore;
     }> => {
       setIsSubmitting(true);
       setErrorMsg(null);
@@ -267,6 +316,7 @@ export function useWordDuel() {
           states: res.states,
           row: res.row,
           isWin: res.isWin,
+          dailyScore: res.dailyScore,
         };
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Erro ao enviar palpite';
@@ -330,6 +380,7 @@ export function useWordDuel() {
     isWinner,
     myRevealedSecret,
     partnerRevealedSecret,
+    dailyScore,
     leftBy: room?.leftBy || null,
     leftAt: room?.leftAt || null,
     startDuel: handleStartDuel,

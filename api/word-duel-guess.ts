@@ -182,13 +182,55 @@ function evaluateGuessServer(guess: string, answer: string): LetterState[] {
   return result;
 }
 
-// ── 4. Handler Principal ───────────────────────────────────────
+// ── 4. Cache curto de vínculo & Placar Diário ──────────────────
+const VERIFIED_LINK_TTL_MS = 60_000;
+const verifiedPlayerCache = new Map<string, number>();
+
+function getVerifiedCacheKey(uid: string, siteId: string, player: string): string {
+  return `${uid}:${siteId}:${player}`;
+}
+
+function getDailyScoreDateKeyServer(now: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(now);
+
+    const year = parts.find((p) => p.type === 'year')?.value;
+    const month = parts.find((p) => p.type === 'month')?.value;
+    const day = parts.find((p) => p.type === 'day')?.value;
+
+    if (year && month && day) {
+      return `${year}-${month}-${day}`;
+    }
+  } catch {
+    // Fallback seguro UTC-3
+  }
+  const shifted = new Date(now.getTime() - 3 * 60 * 60 * 1000);
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}-${String(shifted.getUTCDate()).padStart(2, '0')}`;
+}
+
+interface DailyScoreRecord {
+  date: string;
+  p1Wins: number;
+  p2Wins: number;
+  previousP1Wins: number;
+  previousP2Wins: number;
+  lastWinnerId: string | null;
+  updatedAt: number;
+}
+
+// ── 5. Handler Principal ───────────────────────────────────────
 interface GuessBody {
   idToken?: string;
   roomId?: string;
   player?: string;
   guess?: string;
   siteId?: string;
+  warmup?: boolean;
 }
 
 const SAFE_DOC_ID_RE = /^[a-zA-Z0-9_-]{1,100}$/;
@@ -203,14 +245,66 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   const body = (req.body || {}) as GuessBody;
   const token = body.idToken || authHeader;
 
-  // 1. Validação de autenticação
+  // 1. Validação de autenticação (também aquece JWKS no warmup)
   const auth = await verifyAuthToken(token);
   if (!auth) {
     res.status(401).json({ error: 'unauthorized' });
     return;
   }
 
-  const { roomId, player, guess, siteId } = body;
+  // Pré-carrega dicionário e Firestore em memória após auth válido
+  loadDictionary();
+  const db = getAdminFirestore();
+
+  const { roomId, player, guess, siteId, warmup } = body;
+
+  const isSiteLayout = process.env.DATA_LAYOUT === 'site' || process.env.VITE_DATA_LAYOUT === 'site';
+  const resolvedSiteId = siteId || process.env.SITE_ID || process.env.VITE_SITE_ID || 'meu-site';
+
+  // Verifica vínculo uid -> player (com cache de 60s em memória para evitar 2 reads sequenciais por palpite)
+  const verifyPlayerLink = async (): Promise<'ok' | 'forbidden_player_mismatch' | 'token_revoked'> => {
+    if (!player || auth.isAdminForSite(resolvedSiteId)) return 'ok';
+    const cacheKey = getVerifiedCacheKey(auth.uid, resolvedSiteId, player);
+    const cachedUntil = verifiedPlayerCache.get(cacheKey);
+    if (cachedUntil && cachedUntil > Date.now()) {
+      return 'ok';
+    }
+
+    const linkDocRef = isSiteLayout
+      ? db.collection('sites').doc(resolvedSiteId).collection('player_links').doc(auth.uid)
+      : db.collection('player_links').doc(auth.uid);
+
+    const linkSnap = await linkDocRef.get();
+    const linkData = linkSnap.exists ? linkSnap.data() : null;
+    if (!linkData || linkData.player !== player) {
+      return 'forbidden_player_mismatch';
+    }
+
+    if (typeof linkData.tokenId === 'string' && linkData.tokenId) {
+      const tokenDocRef = isSiteLayout
+        ? db.collection('sites').doc(resolvedSiteId).collection('player_tokens').doc(linkData.tokenId)
+        : db.collection('player_tokens').doc(linkData.tokenId);
+      const tokenSnap = await tokenDocRef.get();
+      if (!tokenSnap.exists || tokenSnap.data()?.player !== player) {
+        return 'token_revoked';
+      }
+    }
+
+    verifiedPlayerCache.set(cacheKey, Date.now() + VERIFIED_LINK_TTL_MS);
+    return 'ok';
+  };
+
+  if (warmup === true) {
+    if (player && typeof player === 'string' && SAFE_DOC_ID_RE.test(player)) {
+      try {
+        await verifyPlayerLink();
+      } catch {
+        // best-effort no warmup
+      }
+    }
+    res.status(200).json({ success: true, warmed: true });
+    return;
+  }
 
   if (!roomId || typeof roomId !== 'string' || !player || typeof player !== 'string') {
     res.status(400).json({ error: 'missing_parameters' });
@@ -248,42 +342,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
 
-  const db = getAdminFirestore();
-
-  const isSiteLayout = process.env.DATA_LAYOUT === 'site' || process.env.VITE_DATA_LAYOUT === 'site';
-  const resolvedSiteId = siteId || process.env.SITE_ID || process.env.VITE_SITE_ID || 'meu-site';
-
-  // Verifica vínculo real uid -> player em player_links para jogadores não-admin.
-  if (!auth.isAdminForSite(resolvedSiteId)) {
-    try {
-      const linkDocRef = isSiteLayout
-        ? db.collection('sites').doc(resolvedSiteId).collection('player_links').doc(auth.uid)
-        : db.collection('player_links').doc(auth.uid);
-
-      const linkSnap = await linkDocRef.get();
-      const linkData = linkSnap.exists ? linkSnap.data() : null;
-      if (!linkData || linkData.player !== player) {
-        console.warn(`[word-duel-guess] player_links not found or mismatch for uid=${auth.uid}, player=${player}`);
-        res.status(403).json({ error: 'forbidden_player_mismatch' });
-        return;
-      }
-
-      if (typeof linkData.tokenId === 'string' && linkData.tokenId) {
-        const tokenDocRef = isSiteLayout
-          ? db.collection('sites').doc(resolvedSiteId).collection('player_tokens').doc(linkData.tokenId)
-          : db.collection('player_tokens').doc(linkData.tokenId);
-        const tokenSnap = await tokenDocRef.get();
-        if (!tokenSnap.exists || tokenSnap.data()?.player !== player) {
-          res.status(403).json({ error: 'token_revoked' });
-          return;
-        }
-      }
-    } catch (linkErr: unknown) {
-      const msg = linkErr instanceof Error ? linkErr.message : String(linkErr);
-      console.error(`[word-duel-guess] Erro ao validar player_links uid=${auth.uid}:`, msg);
-      res.status(403).json({ error: 'forbidden_player_mismatch', detail: 'Não foi possível verificar o vínculo do jogador. Verifique FIREBASE_SERVICE_ACCOUNT.' });
+  // Verifica vínculo real uid -> player em player_links para jogadores não-admin (com cache warm de 60s).
+  try {
+    const linkStatus = await verifyPlayerLink();
+    if (linkStatus === 'forbidden_player_mismatch') {
+      console.warn(`[word-duel-guess] player_links not found or mismatch for uid=${auth.uid}, player=${player}`);
+      res.status(403).json({ error: 'forbidden_player_mismatch' });
       return;
     }
+    if (linkStatus === 'token_revoked') {
+      res.status(403).json({ error: 'token_revoked' });
+      return;
+    }
+  } catch (linkErr: unknown) {
+    const msg = linkErr instanceof Error ? linkErr.message : String(linkErr);
+    console.error(`[word-duel-guess] Erro ao validar player_links uid=${auth.uid}:`, msg);
+    res.status(403).json({ error: 'forbidden_player_mismatch', detail: 'Não foi possível verificar o vínculo do jogador. Verifique FIREBASE_SERVICE_ACCOUNT.' });
+    return;
   }
 
   const roomDocRef = isSiteLayout
@@ -305,6 +380,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       winnerId: string | null;
       p1RevealedWord?: string | null;
       p2RevealedWord?: string | null;
+      dailyScore?: DailyScoreRecord;
     } | null = null;
 
     let transactionError: { status: number; message: string; error: string } | null = null;
@@ -363,9 +439,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       const nextTurn = isP1 ? p2Id : p1Id;
 
       if (isWin) {
-        // Vitória: encerra a rodada e revela ambas as palavras
+        // Vitória: encerra a rodada, revela ambas as palavras e atualiza o placar do dia (reset à meia-noite)
         const p1Revealed = secretsData.p1Secret || null;
         const p2Revealed = secretsData.p2Secret || null;
+
+        const todayKey = getDailyScoreDateKeyServer();
+        const existingScore = roomData.dailyScore as Partial<DailyScoreRecord> | undefined;
+        const isSameDay = existingScore?.date === todayKey;
+        const baseP1 = isSameDay && typeof existingScore?.p1Wins === 'number' && existingScore.p1Wins >= 0
+          ? existingScore.p1Wins
+          : 0;
+        const baseP2 = isSameDay && typeof existingScore?.p2Wins === 'number' && existingScore.p2Wins >= 0
+          ? existingScore.p2Wins
+          : 0;
+
+        const dailyScore: DailyScoreRecord = {
+          date: todayKey,
+          p1Wins: isP1 ? baseP1 + 1 : baseP1,
+          p2Wins: isP1 ? baseP2 : baseP2 + 1,
+          previousP1Wins: baseP1,
+          previousP2Wins: baseP2,
+          lastWinnerId: player,
+          updatedAt: Date.now(),
+        };
 
         t.update(roomDocRef, {
           p1Guesses,
@@ -374,6 +470,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           winnerId: player,
           p1RevealedWord: p1Revealed,
           p2RevealedWord: p2Revealed,
+          dailyScore,
           [`liveDraft.${player}`]: null,
           updatedAt: FieldValue.serverTimestamp(),
         });
@@ -388,6 +485,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           winnerId: player,
           p1RevealedWord: p1Revealed,
           p2RevealedWord: p2Revealed,
+          dailyScore,
         };
       } else {
         // Continua o duelo, passando a vez

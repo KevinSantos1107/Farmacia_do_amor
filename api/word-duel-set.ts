@@ -271,6 +271,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   const isP1 = player === p1Id;
   const secretField = isP1 ? 'p1Secret' : 'p2Secret';
+  const uidField = isP1 ? 'p1Uid' : 'p2Uid';
   const lockedField = isP1 ? 'p1Locked' : 'p2Locked';
 
   try {
@@ -287,10 +288,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       const roomData = roomSnap.exists ? roomSnap.data() || {} : {};
       const roundNumber = typeof secretsData.roundNumber === 'number' ? secretsData.roundNumber : 1;
 
-      // Salva ESTRITAMENTE o segredo do jogador atual.
+      // Salva ESTRITAMENTE o segredo do jogador atual e seu UID autenticado.
       // NUNCA zera o segredo do outro jogador aqui (o reset é feito apenas em word-duel-reset).
       const secretsUpdate: Record<string, unknown> = {
         [secretField]: normalized,
+        [uidField]: auth.uid,
         roundNumber,
         updatedAt: FieldValue.serverTimestamp(),
       };

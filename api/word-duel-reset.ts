@@ -225,19 +225,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
       const nextStarter = currentStarter === p1Id ? p2Id : p1Id;
       const currentRound = typeof secretsData.roundNumber === 'number' ? secretsData.roundNumber : 1;
 
-      // Reseta os segredos
+      // Reseta os segredos (sem tocar no dailyScore da sala pública)
       t.set(
         secretsDocRef,
         {
           p1Secret: null,
           p2Secret: null,
+          p1Uid: null,
+          p2Uid: null,
           roundNumber: currentRound + 1,
           updatedAt: FieldValue.serverTimestamp(),
         },
         { merge: false }
       );
 
-      // Reseta a sala pública
+      // Reseta a sala pública preservando dailyScore
       t.set(
         roomDocRef,
         {
@@ -251,6 +253,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           starterId: nextStarter,
           p1Guesses: [],
           p2Guesses: [],
+          liveDraft: {},
           winnerId: null,
           p1RevealedWord: null,
           p2RevealedWord: null,

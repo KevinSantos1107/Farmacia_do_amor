@@ -81,6 +81,24 @@ export function WordGameStyles() {
         }
       }
 
+      /* ── Pending validation subtle pulse (multiplayer) ─ */
+      .wg-pending {
+        @media (prefers-reduced-motion: no-preference) {
+          animation: wg-pending-pulse 0.75s ease-in-out infinite;
+        }
+      }
+
+      @keyframes wg-pending-pulse {
+        0%, 100% {
+          transform: scale(1);
+          opacity: 1;
+        }
+        50% {
+          transform: scale(0.95);
+          opacity: 0.72;
+        }
+      }
+
       /* ── Pop-in animation (typing) ────────────────────── */
       .wg-pop {
         animation: wg-pop-in 0.15s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;

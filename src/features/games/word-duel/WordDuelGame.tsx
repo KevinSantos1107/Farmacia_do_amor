@@ -38,6 +38,7 @@ export function WordDuelGame({ registerLeaveGame }: WordDuelGameProps = {}) {
     isWinner,
     myRevealedSecret,
     partnerRevealedSecret,
+    dailyScore,
     leftBy,
     leftAt,
     startDuel,
@@ -75,14 +76,13 @@ export function WordDuelGame({ registerLeaveGame }: WordDuelGameProps = {}) {
     return () => clearInterval(interval);
   }, [leftBy, partnerId, leftAt, forceEndGame]);
 
-  // Atraso de 2.8s para exibir o Game Over para permitir que a animação da
-  // última palavra (5 letras verdes + bounce) termine e o jogador possa ver antes do modal abrir
+  // Atraso de 2.1s para exibir o Game Over permitindo ver o flip (1.3s) + bounce da última palavra
   const [showGameOver, setShowGameOver] = useState(false);
   useEffect(() => {
     if (status === 'round_over') {
       const timer = setTimeout(() => {
         setShowGameOver(true);
-      }, 2800);
+      }, 2100);
       return () => clearTimeout(timer);
     } else {
       setShowGameOver(false);
@@ -147,6 +147,7 @@ export function WordDuelGame({ registerLeaveGame }: WordDuelGameProps = {}) {
           partnerAvatar={partnerAvatar}
           partnerPresence={partnerPresence}
           isInviting={isInviting}
+          dailyScore={dailyScore}
           onStart={startDuel}
           onCancelInvite={cancelInvite}
           isSubmitting={isSubmitting}
@@ -159,6 +160,7 @@ export function WordDuelGame({ registerLeaveGame }: WordDuelGameProps = {}) {
           partnerDisplayName={partnerDisplayName}
           isLocked={myLocked}
           partnerLocked={partnerLocked}
+          dailyScore={dailyScore}
           isValidWord={isValidWord}
           onLockWord={lockMyWord}
           isSubmitting={isSubmitting}
@@ -176,6 +178,8 @@ export function WordDuelGame({ registerLeaveGame }: WordDuelGameProps = {}) {
           partnerGuesses={partnerGuesses}
           partnerDraft={partnerDraft}
           isMyTurn={isMyTurn}
+          isRoundOver={status === 'round_over'}
+          dailyScore={dailyScore}
           isValidWord={isValidWord}
           onMakeGuess={makeGuess}
           onDraftChange={syncMyDraft}
@@ -190,11 +194,15 @@ export function WordDuelGame({ registerLeaveGame }: WordDuelGameProps = {}) {
         winnerDisplayName={winnerDisplayName}
         myDisplayName={myDisplayName}
         partnerDisplayName={partnerDisplayName}
+        myAvatar={playerAvatar}
+        partnerAvatar={partnerAvatar}
         myAttempts={myGuesses.length}
         partnerAttempts={partnerGuesses.length}
         myRevealedSecret={myRevealedSecret ?? null}
         partnerRevealedSecret={partnerRevealedSecret ?? null}
+        dailyScore={dailyScore}
         onPlayAgain={playAgain}
+        onBackToLobby={forceEndGame}
         isSubmitting={isSubmitting}
       />
     </div>

@@ -8,6 +8,7 @@ interface WordGridProps {
   guesses?: LetterCell[][];
   revealingRow?: number;
   revealProgress?: number;
+  pendingRow?: number;
   bounceRow?: number;
   lastTypedIdx?: number;
   shake?: boolean;
@@ -56,6 +57,7 @@ export function WordGrid({
   guesses = [],
   revealingRow = -1,
   revealProgress = -1,
+  pendingRow = -1,
   bounceRow = -1,
   lastTypedIdx = -1,
   shake = false,
@@ -108,6 +110,7 @@ export function WordGrid({
         >
           {row.cells.map((cell, ci) => {
             const isRevealing = ri === revealingRow;
+            const isPending = ri === pendingRow && !isRevealing;
             const isBouncing = ri === bounceRow;
             const isJustTyped = row.isActive && ci === lastTypedIdx && cell.letter !== '';
             const isFinalCorrect = cell.state === 'correct';
@@ -120,7 +123,10 @@ export function WordGrid({
             return (
               <div
                 key={ci}
-                className="wg-tile-wrapper cursor-pointer"
+                className={cn(
+                  'wg-tile-wrapper',
+                  row.isActive && !gameOver && onTileClick ? 'cursor-pointer' : 'cursor-default'
+                )}
                 style={{ animationDelay: isBouncing ? `${ci * 80}ms` : '0ms' }}
                 onClick={() => {
                   if (row.isActive && !gameOver && onTileClick) {
@@ -131,13 +137,17 @@ export function WordGrid({
                 <div
                   className={cn(
                     'wg-tile',
+                    isPending && 'wg-pending',
                     isRevealing && (isFinalCorrect ? 'wg-flip-correct' : 'wg-flip'),
                     isBouncing && 'wg-bounce',
                     isJustTyped && 'wg-pop',
                     visualState === 'active' && 'wg-cursor-breathe',
                     CELL_BG[visualState]
                   )}
-                  style={getDynamicStyle(visualState, ci, isRevealing, isBouncing)}
+                  style={{
+                    ...getDynamicStyle(visualState, ci, isRevealing, isBouncing),
+                    ...(isPending ? { animationDelay: `${ci * 70}ms` } : {}),
+                  }}
                 >
                   {cell.letter}
                 </div>

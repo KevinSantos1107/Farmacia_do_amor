@@ -11,6 +11,16 @@ export type WordDuelStatus =
   | 'dueling'
   | 'round_over';
 
+export interface WordDuelDailyScore {
+  date: string; // YYYY-MM-DD (America/Sao_Paulo)
+  p1Wins: number;
+  p2Wins: number;
+  previousP1Wins?: number;
+  previousP2Wins?: number;
+  lastWinnerId?: string | null;
+  updatedAt?: number;
+}
+
 export interface WordDuelRoom {
   roomId: string;
   p1Id: string;
@@ -35,6 +45,7 @@ export interface WordDuelRoom {
   winnerId: string | null;
   p1RevealedWord: string | null;
   p2RevealedWord: string | null;
+  dailyScore?: WordDuelDailyScore | null;
   leftBy?: string | null;
   leftAt?: number | null;
   updatedAt?: unknown;
