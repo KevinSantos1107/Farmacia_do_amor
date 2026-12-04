@@ -12,13 +12,15 @@ import {
   PRESENCE_OFFLINE_THRESHOLD_MS,
 } from '../../word-duel/dailyScore';
 import type { WordDuelRoom } from '../../word-duel/types';
+import type { UltimateTTTRoom } from '../../ultimate-tic-tac-toe/types';
 
 export type SyncPresenceState = 'offline' | 'site' | 'game';
+export type ActiveMultiplayerGame = 'sync' | 'word-duel' | 'ultimate-tic-tac-toe';
 
 export interface SyncPresenceDoc {
   updatedAt: unknown;
   presence: Record<string, SyncPresenceState>;
-  currentGame?: Record<string, 'sync' | 'word-duel' | null>;
+  currentGame?: Record<string, ActiveMultiplayerGame | null>;
   lastSeen: Record<string, number>;
 }
 
@@ -33,8 +35,8 @@ export function hasSiteSessionCrossedMidnight(): boolean {
   return initialOpenDateKey !== getDailyScoreDateKey();
 }
 
-/** Retorna true se o pathname indica que estamos dentro de um jogo multiplayer (Sincronia ou Duelo) */
-function getActiveGameFromRoute(pathname: string, activeModal: string | null): 'sync' | 'word-duel' | null {
+/** Retorna qual jogo multiplayer está aberto no momento (Sincronia, Duelo ou Velha Suprema) */
+function getActiveGameFromRoute(pathname: string, activeModal: string | null): ActiveMultiplayerGame | null {
   if (
     activeModal === 'sync' ||
     pathname === '/sync' ||
@@ -48,6 +50,14 @@ function getActiveGameFromRoute(pathname: string, activeModal: string | null): '
     pathname === '/duelo'
   ) {
     return 'word-duel';
+  }
+  if (
+    activeModal === 'ultimate-tic-tac-toe' ||
+    pathname === '/ultimate-tic-tac-toe' ||
+    pathname === '/velha-suprema' ||
+    pathname === '/jogo-da-velha'
+  ) {
+    return 'ultimate-tic-tac-toe';
   }
   return null;
 }
@@ -70,6 +80,7 @@ export function SyncPresenceBeacon() {
     const roomId = `${p1Id}_${p2Id}`;
     const ref = siteDoc('sync_presence', roomId);
     const duelRoomRef = siteDoc('word_duel_rooms', roomId);
+    const utttRoomRef = siteDoc('ultimate_ttt_rooms', roomId);
 
     const activeGame = getActiveGameFromRoute(location.pathname, activeModal);
     const getStatus = (): SyncPresenceState => (activeGame ? 'game' : 'site');
@@ -120,22 +131,32 @@ export function SyncPresenceBeacon() {
           const todayKey = getDailyScoreDateKey(new Date(nowMs));
           initialOpenDateKey = todayKey;
 
-          const roomSnap = await getDoc(duelRoomRef);
+          const resetScorePayload = {
+            date: todayKey,
+            p1Wins: 0,
+            p2Wins: 0,
+            previousP1Wins: 0,
+            previousP2Wins: 0,
+            lastWinnerId: null,
+            updatedAt: nowMs,
+          };
+
+          const [roomSnap, utttSnap] = await Promise.all([
+            getDoc(duelRoomRef),
+            getDoc(utttRoomRef),
+          ]);
           if (roomSnap.exists()) {
             const roomData = roomSnap.data() as Partial<WordDuelRoom>;
             const score = roomData.dailyScore;
             if (score && score.date !== todayKey) {
-              await updateDoc(duelRoomRef, {
-                dailyScore: {
-                  date: todayKey,
-                  p1Wins: 0,
-                  p2Wins: 0,
-                  previousP1Wins: 0,
-                  previousP2Wins: 0,
-                  lastWinnerId: null,
-                  updatedAt: nowMs,
-                },
-              });
+              await updateDoc(duelRoomRef, { dailyScore: resetScorePayload });
+            }
+          }
+          if (utttSnap.exists()) {
+            const utttData = utttSnap.data() as Partial<UltimateTTTRoom>;
+            const score = utttData.dailyScore;
+            if (score && score.date !== todayKey) {
+              await updateDoc(utttRoomRef, { dailyScore: resetScorePayload });
             }
           }
         }

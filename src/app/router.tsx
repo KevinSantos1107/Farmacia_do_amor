@@ -11,6 +11,7 @@ const DevotionalPage = lazy(() => import('../features/devotional/DevotionalPage'
 const QuizPage = lazy(() => import('../features/quiz/QuizPage'));
 const WordGamePage = lazy(() => import('../features/games/word/WordGamePage'));
 const WordDuelPage = lazy(() => import('../features/games/word-duel/WordDuelPage'));
+const UltimateTicTacToePage = lazy(() => import('../features/games/ultimate-tic-tac-toe/UltimateTicTacToePage'));
 const SnakePage = lazy(() => import('../features/games/snake/SnakePage'));
 const StarMapPage = lazy(() => import('../features/maps/StarMapPage'));
 const TimelinePage = lazy(() => import('../features/timeline/TimelinePage'));
@@ -98,6 +99,22 @@ export const router = createBrowserRouter([
       {
         path: 'duelo',
         element: <Navigate to="/word-duel" replace />,
+      },
+      {
+        path: 'ultimate-tic-tac-toe',
+        element: (
+          <SuspenseWrapper>
+            <UltimateTicTacToePage />
+          </SuspenseWrapper>
+        ),
+      },
+      {
+        path: 'velha-suprema',
+        element: <Navigate to="/ultimate-tic-tac-toe" replace />,
+      },
+      {
+        path: 'jogo-da-velha',
+        element: <Navigate to="/ultimate-tic-tac-toe" replace />,
       },
       {
         path: 'snake',

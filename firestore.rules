@@ -71,6 +71,85 @@ service cloud.firestore {
         (siteId == 'meu-site' && hasValidPlayerLinkLegacy());
     }
 
+    // Verifica se o jogador autenticado corresponde ao playerId dono do símbolo da jogada
+    function isExpectedPlayerLegacy(expectedPlayerId) {
+      return isRootAdmin() ||
+        (hasValidPlayerLinkLegacy() &&
+         get(/databases/$(database)/documents/player_links/$(request.auth.uid)).data.player == expectedPlayerId);
+    }
+
+    function isExpectedPlayerSite(siteId, expectedPlayerId) {
+      return isSiteAdmin(siteId) ||
+        (hasValidPlayerLinkSite(siteId) &&
+         get(/databases/$(database)/documents/sites/$(siteId)/player_links/$(request.auth.uid)).data.player == expectedPlayerId) ||
+        (siteId == 'meu-site' && hasValidPlayerLinkLegacy() &&
+         get(/databases/$(database)/documents/player_links/$(request.auth.uid)).data.player == expectedPlayerId);
+    }
+
+    function isValidUltimateTTTStructure() {
+      return request.resource.data.status in ['lobby', 'inviting', 'playing', 'finished'] &&
+        request.resource.data.cells is list &&
+        request.resource.data.cells.size() == 81 &&
+        request.resource.data.miniBoards is list &&
+        request.resource.data.miniBoards.size() == 9;
+    }
+
+    function isValidUltimateTTTMoveBasic() {
+      let m = request.resource.data.lastMove;
+      return resource.data.status == 'playing' &&
+        request.resource.data.status in ['playing', 'finished'] &&
+        request.resource.data.moveCount == resource.data.moveCount + 1 &&
+        request.resource.data.xPlayerId == resource.data.xPlayerId &&
+        request.resource.data.oPlayerId == resource.data.oPlayerId &&
+        request.resource.data.xPlayerId != null &&
+        request.resource.data.oPlayerId != null &&
+        request.resource.data.xPlayerId != request.resource.data.oPlayerId &&
+        m != null &&
+        m.board is int && m.board >= 0 && m.board < 9 &&
+        m.cell is int && m.cell >= 0 && m.cell < 9 &&
+        m.symbol == resource.data.currentTurn &&
+        resource.data.miniBoards[m.board] == '' &&
+        (resource.data.activeBoard == -1 || resource.data.activeBoard == m.board) &&
+        resource.data.cells[m.board * 9 + m.cell] == '' &&
+        request.resource.data.cells[m.board * 9 + m.cell] == m.symbol;
+    }
+
+    function isImmutablePlayingBoardUpdate() {
+      return resource.data.status == 'playing' &&
+        request.resource.data.status == 'playing' &&
+        request.resource.data.moveCount == resource.data.moveCount &&
+        request.resource.data.cells == resource.data.cells &&
+        request.resource.data.miniBoards == resource.data.miniBoards &&
+        request.resource.data.currentTurn == resource.data.currentTurn &&
+        request.resource.data.activeBoard == resource.data.activeBoard &&
+        request.resource.data.xPlayerId == resource.data.xPlayerId &&
+        request.resource.data.oPlayerId == resource.data.oPlayerId;
+    }
+
+    function isValidUltimateTTTUpdateLegacy() {
+      return isValidUltimateTTTStructure() && (
+        (isValidUltimateTTTMoveBasic() && (
+          (request.resource.data.lastMove.symbol == 'X' && isExpectedPlayerLegacy(resource.data.xPlayerId)) ||
+          (request.resource.data.lastMove.symbol == 'O' && isExpectedPlayerLegacy(resource.data.oPlayerId))
+        )) ||
+        isImmutablePlayingBoardUpdate() ||
+        resource.data.status != 'playing' ||
+        request.resource.data.status == 'lobby'
+      );
+    }
+
+    function isValidUltimateTTTUpdateSite(siteId) {
+      return isValidUltimateTTTStructure() && (
+        (isValidUltimateTTTMoveBasic() && (
+          (request.resource.data.lastMove.symbol == 'X' && isExpectedPlayerSite(siteId, resource.data.xPlayerId)) ||
+          (request.resource.data.lastMove.symbol == 'O' && isExpectedPlayerSite(siteId, resource.data.oPlayerId))
+        )) ||
+        isImmutablePlayingBoardUpdate() ||
+        resource.data.status != 'playing' ||
+        request.resource.data.status == 'lobby'
+      );
+    }
+
     // ─── COLEÇÕES DE INTERAÇÃO DO CASAL / JOGADORES (RAIZ) ───────────
 
     // 1. Tokens de acesso dos jogadores
@@ -111,6 +190,14 @@ service cloud.firestore {
     // Palavras secretas: NENHUM cliente pode ler ou escrever. Restrito exclusivamente ao Firebase Admin SDK
     match /word_duel_secrets/{roomId} {
       allow read, write: if false;
+    }
+
+    // 4.2 Jogo da Velha Supremo (Ultimate Tic-Tac-Toe)
+    match /ultimate_ttt_rooms/{roomId} {
+      allow read: if isAuthorizedLegacyPlayer();
+      allow create: if isAuthorizedLegacyPlayer() && isValidUltimateTTTStructure();
+      allow update: if isAuthorizedLegacyPlayer() && isValidUltimateTTTUpdateLegacy();
+      allow delete: if isRootAdmin();
     }
 
     // 5. Devocional diário compartilhado (sessões, favoritos e metadados)
@@ -213,6 +300,13 @@ service cloud.firestore {
       }
       match /word_duel_secrets/{roomId} {
         allow read, write: if false;
+      }
+
+      match /ultimate_ttt_rooms/{roomId} {
+        allow read: if isAuthorizedSitePlayer(siteId);
+        allow create: if isAuthorizedSitePlayer(siteId) && isValidUltimateTTTStructure();
+        allow update: if isAuthorizedSitePlayer(siteId) && isValidUltimateTTTUpdateSite(siteId);
+        allow delete: if isSiteAdmin(siteId);
       }
 
       // Devocional compartilhado

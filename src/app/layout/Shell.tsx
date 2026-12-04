@@ -19,6 +19,8 @@ const SyncPresenceBeacon = lazy(() => import('../../features/games/sync/componen
 const SyncInviteToast = lazy(() => import('../../features/games/sync/components/SyncInviteToast').then(m => ({ default: m.SyncInviteToast })));
 const WordDuelInviteToast = lazy(() => import('../../features/games/word-duel/WordDuelInviteToast').then(m => ({ default: m.WordDuelInviteToast })));
 const ReturnToWordDuelToast = lazy(() => import('../../features/games/word-duel/ReturnToWordDuelToast').then(m => ({ default: m.ReturnToWordDuelToast })));
+const UltimateTicTacToeInviteToast = lazy(() => import('../../features/games/ultimate-tic-tac-toe/UltimateTicTacToeInviteToast').then(m => ({ default: m.UltimateTicTacToeInviteToast })));
+const ReturnToUltimateTicTacToeToast = lazy(() => import('../../features/games/ultimate-tic-tac-toe/ReturnToUltimateTicTacToeToast').then(m => ({ default: m.ReturnToUltimateTicTacToeToast })));
 
 export function Shell() {
   const [showSplash, setShowSplash] = useState(true);
@@ -111,6 +113,8 @@ export function Shell() {
                 <SyncInviteToast />
                 <WordDuelInviteToast />
                 <ReturnToWordDuelToast />
+                <UltimateTicTacToeInviteToast />
+                <ReturnToUltimateTicTacToeToast />
               </Suspense>
             </div>
           )}

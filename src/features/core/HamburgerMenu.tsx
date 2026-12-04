@@ -4,7 +4,7 @@ import {
   Menu, X, Home, Clock, Palette, PlayCircle, ChevronDown,
   Heart, Timer, Music, Images, Stars, Gamepad2,
   Rocket, Snowflake, Waves, Mail, Worm, MessageCircleHeart, SpellCheck2, Layers, BookOpen,
-  Sparkles
+  Sparkles, Grid3X3
 } from 'lucide-react';
 import { cn } from '../../shared/utils/cn';
 import { useThemeStore } from '../../store/useThemeStore';
@@ -84,8 +84,9 @@ const INTERACTIVE_ITEMS: {
   { modal: 'snake',        label: 'Cobrinha',         route: '/snake',       Icon: Worm },
   { modal: 'star-map',     label: 'Mapa das Estrelas', route: '/star-map',   Icon: Stars },
   { modal: 'couple-quiz',  label: 'Quiz do Casal',    route: '/quiz',        Icon: MessageCircleHeart },
-  { modal: 'memory-game',  label: 'Jogo da Memória',  route: '/memory-game', Icon: Layers },
-  { modal: 'sync',         label: 'Sincronia',        route: '/sync',        Icon: Heart },
+  { modal: 'memory-game',            label: 'Jogo da Memória',   route: '/memory-game',          Icon: Layers },
+  { modal: 'sync',                   label: 'Sincronia',         route: '/sync',                 Icon: Heart },
+  { modal: 'ultimate-tic-tac-toe', label: 'Jogo da Velha Supreme', route: '/ultimate-tic-tac-toe', Icon: Grid3X3 },
 ];
 
 const MENU_STORAGE_KEYS = {
@@ -313,7 +314,7 @@ export function HamburgerMenu() {
 
               <div className={cn(
                 'overflow-hidden transition-all duration-300',
-                isInterOpen ? 'max-h-[350px] opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+                isInterOpen ? 'max-h-[420px] opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
               )}>
                 <div className="flex flex-col gap-1 mt-1">
                   {INTERACTIVE_ITEMS.map((item) => (

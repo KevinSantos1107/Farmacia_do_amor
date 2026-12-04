@@ -3,6 +3,7 @@ import { create } from 'zustand';
 export type ModalType =
   | 'word-game'
   | 'word-duel'
+  | 'ultimate-tic-tac-toe'
   | 'snake'
   | 'star-map'
   | 'timeline'

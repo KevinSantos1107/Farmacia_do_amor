@@ -49,12 +49,15 @@ export function subscribeSharedDoc<T>(
         const data = snap.exists() ? (snap.data() as T) : null;
         newEntry.hasSnapshot = true;
         newEntry.lastData = data;
-        for (const sub of newEntry.listeners) {
+        for (const sub of Array.from(newEntry.listeners)) {
           sub.onUpdate(data);
         }
       },
       (err) => {
-        for (const sub of newEntry.listeners) {
+        // Remove a entrada com erro para que futuras inscrições criem um listener novo
+        // em vez de ficarem presas em uma entrada morta sem snapshot.
+        activeSubscriptions.delete(key);
+        for (const sub of Array.from(newEntry.listeners)) {
           if (sub.onError) sub.onError(err);
         }
       }
