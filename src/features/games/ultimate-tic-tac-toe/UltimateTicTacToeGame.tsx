@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { WifiOff } from 'lucide-react';
 import { Spinner } from '../../../shared/ui/Spinner';
 import { useUltimateTicTacToe } from './useUltimateTicTacToe';
 import { UltimateTicTacToeLobby } from './UltimateTicTacToeLobby';
@@ -40,7 +41,6 @@ export function UltimateTicTacToeGame({ registerLeaveGame }: UltimateTicTacToeGa
     dailyScore,
     endGameProposal,
     leftBy,
-    leftAt,
     chooseSymbol,
     startMatch,
     cancelInvite,
@@ -72,25 +72,23 @@ export function UltimateTicTacToeGame({ registerLeaveGame }: UltimateTicTacToeGa
     }
   }, [room?.leftBy, myPlayerId, status, returnToGame]);
 
-  // Contagem regressiva de 60s quando o parceiro sai no meio da partida
-  const [partnerLeftCountdown, setPartnerLeftCountdown] = useState(60);
+  // Rastreia conexão local para avisar quando o próprio jogador estiver sem internet
+  const [isLocalOffline, setIsLocalOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
   useEffect(() => {
-    if (leftBy !== partnerId || !leftAt || status !== 'playing') {
-      setPartnerLeftCountdown(60);
-      return;
-    }
-    const updateRemaining = () => {
-      const elapsed = Math.floor((Date.now() - leftAt) / 1000);
-      const remaining = Math.max(0, 60 - elapsed);
-      setPartnerLeftCountdown(remaining);
-      if (remaining === 0) {
-        forceEndGame();
-      }
+    const onOnline = () => setIsLocalOffline(false);
+    const onOffline = () => setIsLocalOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
     };
-    updateRemaining();
-    const interval = setInterval(updateRemaining, 1000);
-    return () => clearInterval(interval);
-  }, [leftBy, partnerId, leftAt, status, forceEndGame]);
+  }, []);
+
+  // Mantém a partida exatamente de onde parou quando a internet cair ou o parceiro sair,
+  // sem encerrar por tempo — só encerra se um dos jogadores clicar em Encerrar Partida.
 
   // Piscada translúcida minimalista e silenciosa ao trocar de turno
   const [turnFlash, setTurnFlash] = useState<{ symbol: PlayerSymbol; key: number } | null>(null);
@@ -140,7 +138,8 @@ export function UltimateTicTacToeGame({ registerLeaveGame }: UltimateTicTacToeGa
     );
   }
 
-  const isPartnerLeft = leftBy === partnerId && status === 'playing';
+  const isPartnerOffline =
+    status === 'playing' && (partnerPresence === 'offline' || leftBy === partnerId);
   const winnerDisplayName = winnerPlayerId === myPlayerId ? myDisplayName : partnerDisplayName;
 
   const myMiniWins = mySymbol
@@ -237,43 +236,37 @@ export function UltimateTicTacToeGame({ registerLeaveGame }: UltimateTicTacToeGa
         )}
       </AnimatePresence>
 
-      {/* Banner de Parceiro Saiu (padrão do site) */}
-      {isPartnerLeft && (
-        <div className="fixed inset-0 z-[99998] flex items-center justify-center bg-theme-bg/85 backdrop-blur-md p-4">
+      {/* Aviso não-bloqueante de desconexão (mantém o tabuleiro visível e salvo até retornar ou encerrar) */}
+      <AnimatePresence>
+        {(isLocalOffline || isPartnerOffline) && status === 'playing' && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="w-full max-w-sm sm:max-w-md bg-theme-card-bg border border-theme-card-border rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col items-center gap-4 text-center"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="w-full max-w-5xl mx-auto mb-1.5 px-3 py-2 rounded-2xl bg-theme-card-bg/90 border border-theme-card-border backdrop-blur-md flex flex-wrap items-center justify-between gap-2 text-xs shrink-0"
           >
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-theme-bg/60 flex items-center justify-center overflow-hidden border border-theme-card-border">
-              {partnerAvatar ? (
-                <img
-                  src={partnerAvatar}
-                  alt={partnerDisplayName}
-                  className="w-full h-full object-cover opacity-50 grayscale"
-                />
-              ) : (
-                <span className="text-2xl sm:text-3xl font-bold opacity-50 text-theme-text">
-                  {partnerDisplayName.charAt(0).toUpperCase()}
-                </span>
-              )}
+            <div className="flex items-center gap-2 min-w-0 text-theme-text-secondary">
+              <WifiOff className="w-3.5 h-3.5 text-theme-secondary shrink-0" />
+              <span className="truncate sm:whitespace-normal">
+                {isLocalOffline
+                  ? 'Sem internet — reconectando para continuar de onde parou...'
+                  : `${partnerDisplayName} está offline — a partida continuará de onde parou quando retornar.`}
+              </span>
             </div>
-            <h3 className="text-xl sm:text-2xl font-bold text-theme-text">
-              {partnerDisplayName} saiu da partida.
-            </h3>
-            <p className="text-theme-text-secondary text-xs sm:text-sm">
-              Aguardando retorno... ({partnerLeftCountdown}s)
-            </p>
-            <button
-              type="button"
-              onClick={forceEndGame}
-              className="mt-2 w-full py-3 sm:py-3.5 rounded-2xl text-sm sm:text-base font-semibold text-theme-secondary bg-theme-secondary/10 hover:bg-theme-secondary/20 border border-theme-secondary/30 transition-all active:scale-95 cursor-pointer"
-            >
-              Encerrar Partida
-            </button>
+            {isPartnerOffline && !isLocalOffline && (
+              <button
+                type="button"
+                onClick={() => {
+                  void forceEndGame();
+                }}
+                className="px-3 py-1 rounded-xl text-[11px] font-semibold text-theme-secondary bg-theme-secondary/10 hover:bg-theme-secondary/20 border border-theme-secondary/30 transition-colors cursor-pointer shrink-0"
+              >
+                Encerrar Partida
+              </button>
+            )}
           </motion.div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {(status === 'lobby' || status === 'inviting') && (
         <div className="flex-1 flex items-center justify-center overflow-y-auto no-scrollbar">
@@ -308,6 +301,7 @@ export function UltimateTicTacToeGame({ registerLeaveGame }: UltimateTicTacToeGa
             oPlayerId={room?.oPlayerId ?? null}
             myPlayerId={myPlayerId}
             isMyTurn={isMyTurn}
+            isPartnerOffline={isPartnerOffline}
             isSubmitting={isSubmitting}
             errorMsg={errorMsg}
             dailyScore={dailyScore}

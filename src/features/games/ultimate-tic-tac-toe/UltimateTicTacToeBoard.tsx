@@ -22,6 +22,7 @@ interface UltimateTicTacToeBoardProps {
   oPlayerId: string | null;
   myPlayerId: string;
   isMyTurn: boolean;
+  isPartnerOffline?: boolean;
   isSubmitting: boolean;
   errorMsg: string | null;
   dailyScore: {
@@ -40,6 +41,7 @@ export function UltimateTicTacToeBoard({
   myAvatar,
   partnerAvatar,
   isMyTurn,
+  isPartnerOffline = false,
   isSubmitting,
   errorMsg,
   dailyScore,
@@ -122,6 +124,7 @@ export function UltimateTicTacToeBoard({
             symbol="X"
             isMe={mySymbol === 'X'}
             isActive={!isFinished && currentTurn === 'X'}
+            isOffline={!isFinished && mySymbol !== 'X' && isPartnerOffline}
             miniWins={xWonCount}
           />
           <PlayerTurnCard
@@ -130,6 +133,7 @@ export function UltimateTicTacToeBoard({
             symbol="O"
             isMe={mySymbol === 'O'}
             isActive={!isFinished && currentTurn === 'O'}
+            isOffline={!isFinished && mySymbol !== 'O' && isPartnerOffline}
             miniWins={oWonCount}
           />
         </div>
@@ -489,6 +493,7 @@ function PlayerTurnCard({
   symbol,
   isMe,
   isActive,
+  isOffline = false,
   miniWins,
 }: {
   name: string;
@@ -496,6 +501,7 @@ function PlayerTurnCard({
   symbol: PlayerSymbol;
   isMe: boolean;
   isActive: boolean;
+  isOffline?: boolean;
   miniWins: number;
 }) {
   const rgbVar = symbol === 'X' ? 'var(--theme-primary-rgb)' : 'var(--theme-secondary-rgb)';
@@ -534,8 +540,16 @@ function PlayerTurnCard({
               <span className="hidden sm:inline text-[10px] text-theme-text-secondary shrink-0">(Você)</span>
             )}
           </div>
-          <span className="block text-[10px] sm:text-[11px] text-theme-text-secondary">
-            {miniWins} {miniWins === 1 ? 'quadrante' : 'quadrantes'}
+          <span className="flex items-center gap-1.5 text-[10px] sm:text-[11px] text-theme-text-secondary">
+            <span>
+              {miniWins} {miniWins === 1 ? 'quadrante' : 'quadrantes'}
+            </span>
+            {isOffline && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/10 text-white/70 text-[9px] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+                Offline
+              </span>
+            )}
           </span>
         </div>
       </div>
