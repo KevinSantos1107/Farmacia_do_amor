@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
-export const DEFAULT_APP_NAME = 'Kevin & Iara';
+export const DEFAULT_APP_NAME = 'Nosso Espaço';
 
 export function getManifestPayload(coupleName: string) {
   const name = coupleName.trim() || DEFAULT_APP_NAME;
@@ -47,7 +47,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const siteId =
     typeof req.query?.site === 'string'
       ? req.query.site.trim()
-      : process.env.VITE_SITE_ID || 'meu-site';
+      : process.env.VITE_SITE_ID || '';
 
   if (!coupleName && siteId) {
     try {

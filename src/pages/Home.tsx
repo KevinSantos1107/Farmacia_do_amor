@@ -4,6 +4,8 @@ import { Heart, ChevronDown, RefreshCw, Sparkles, Clock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSiteConfigStore } from '../store/siteConfigStore';
 import { useThemeStore } from '../store/useThemeStore';
+import { isModuleEnabled } from '../config/modules';
+import { DEFAULT_COVER_IMAGE, DEFAULT_HERO_SUBTITLE } from '../config/defaults';
 import { lazy, Suspense } from 'react';
 import { DaysTogetherBadge } from './home/DaysTogetherBadge';
 import { Countdown } from './home/Countdown';
@@ -100,6 +102,33 @@ function Home() {
   if (!config) return null;
 
   const { partner1, partner2 } = config.couple;
+
+  const showLetter = isModuleEnabled(config, 'enableLetter');
+  const showCountdown = isModuleEnabled(config, 'enableCountdown');
+  const showMusic = isModuleEnabled(config, 'enableMusic');
+  const showAlbum = isModuleEnabled(config, 'enableAlbum');
+  const showAcrostic = isModuleEnabled(config, 'enableAcrostic') && acrostic.length > 0;
+  const showLoveMessages = isModuleEnabled(config, 'enableLoveMessages') && loveMessages.length > 0;
+  const showTimeline = isModuleEnabled(config, 'enableTimeline');
+
+  const coverImageSrc = config.coverImageUrl?.trim() || DEFAULT_COVER_IMAGE;
+  const heroSubtitle = config.heroSubtitle?.trim() || DEFAULT_HERO_SUBTITLE;
+
+  const letterDirection = config.letter?.direction || 'p1-to-p2';
+  const letterGreeting =
+    config.letter?.greeting?.trim() ||
+    (letterDirection === 'p2-to-p1'
+      ? `${partner1.name},`
+      : letterDirection === 'couple'
+      ? `${partner1.name} & ${partner2.name},`
+      : `${partner2.name},`);
+  const letterClosing = config.letter?.closing?.trim() || 'Com todo meu amor,';
+  const letterSignature =
+    letterDirection === 'p2-to-p1'
+      ? `${partner2.name} 💕`
+      : letterDirection === 'couple'
+      ? `${partner1.name} & ${partner2.name} 💕`
+      : `${partner1.name} 💕`;
 
   return (
     <div
@@ -226,10 +255,10 @@ function Home() {
             className="text-xl md:text-2xl text-white italic leading-relaxed px-4 font-light"
             style={{ textShadow: '0 0 10px rgba(255,255,255,0.5)' }}
           >
-            "Você é o melhor capítulo da minha vida"
+            &ldquo;{heroSubtitle}&rdquo;
           </p>
 
-          <DaysTogetherBadge startMs={startMs} />
+          {showCountdown && <DaysTogetherBadge startMs={startMs} />}
 
           <div className="flex flex-col items-center gap-3 pt-12 opacity-80">
             <span
@@ -247,6 +276,7 @@ function Home() {
       </section>
 
       {/* ══════════════════════════ CARTA DE AMOR ══════════════════════════ */}
+      {showLetter && (
       <section
         className="relative py-24 px-4 z-10"
         id="section-carta"
@@ -268,7 +298,7 @@ function Home() {
             {/* ── Imagem de Capa (LCP) ── */}
             <div className="relative w-full aspect-[16/10] overflow-hidden">
               <img
-                src="/capa_principal.webp"
+                src={coverImageSrc}
                 alt={config.couple
                   ? `${config.couple.partner1.name} & ${config.couple.partner2.name}`
                   : 'Capa do site'
@@ -305,7 +335,7 @@ function Home() {
                   textShadow: '0 0 15px rgba(var(--theme-primary-rgb),0.6)',
                 }}
               >
-                {partner2.name},
+                {letterGreeting}
               </p>
 
               <div className="space-y-6 text-base md:text-lg leading-relaxed text-slate-200/90 font-light">
@@ -315,7 +345,7 @@ function Home() {
               </div>
 
               <div className="mt-10 pt-8 border-t border-[var(--theme-primary)]/20 text-right">
-                <p className="text-sm text-slate-400 uppercase tracking-widest mb-2">Com todo meu amor,</p>
+                <p className="text-sm text-slate-400 uppercase tracking-widest mb-2">{letterClosing}</p>
                 <p
                   className="text-3xl font-bold text-white"
                   style={{
@@ -323,15 +353,17 @@ function Home() {
                     textShadow: '0 0 15px var(--theme-primary), 0 0 30px var(--theme-primary)',
                   }}
                 >
-                  {partner1.name} 💕
+                  {letterSignature}
                 </p>
               </div>
             </div>
           </div>
         </div>
       </section>
+      )}
 
       {/* ══════════════════════════ CONTADOR ══════════════════════════ */}
+      {showCountdown && (
       <section
         className="relative py-24 px-4 overflow-hidden z-10 home-section-deferred"
         id="section-contador"
@@ -350,9 +382,10 @@ function Home() {
           <Countdown startMs={startMs} />
         </div>
       </section>
+      )}
 
       {/* ══════════════════════════ TRILHA SONORA ══════════════════════════ */}
-      {config.features.enableMusic && (
+      {showMusic && (
         <section
           className="py-24 overflow-hidden relative z-10 home-section-deferred"
           id="section-musica"
@@ -375,7 +408,7 @@ function Home() {
       )}
 
       {/* ══════════════════════════ ÁLBUNS ══════════════════════════ */}
-      {config.features.enableAlbum && (
+      {showAlbum && (
         <section
           className="py-24 overflow-hidden z-10 relative home-section-deferred"
           id="section-albuns"
@@ -398,7 +431,7 @@ function Home() {
       )}
 
       {/* ══════════════════════════ ACRÓSTICO ══════════════════════════ */}
-      {acrostic.length > 0 && (
+      {showAcrostic && (
         <section
         className="py-24 px-4 z-10 relative home-section-deferred"
         id="section-acrostico"
@@ -522,7 +555,7 @@ function Home() {
       )}
 
       {/* ══════════════════════════ MENSAGEM ROMÂNTICA ══════════════════════════ */}
-      {loveMessages.length > 0 && (
+      {showLoveMessages && (
         <section
         className="py-24 px-4 z-10 relative home-section-deferred"
         id="section-mensagens"
@@ -605,7 +638,7 @@ function Home() {
       )}
 
       {/* ══════════════════════════ NOSSA HISTÓRIA (TIMELINE) ══════════════════════════ */}
-      {config.features.enableTimeline && (
+      {showTimeline && (
         <section
           className="py-24 px-4 text-center space-y-8 z-10 relative home-section-deferred"
           id="section-historia"

@@ -243,9 +243,8 @@ export function useSnakeGame() {
     playerRef.current = p;
     const config = useSiteConfigStore.getState().config;
     
-    import('../../../features/auth/playerIds').then(({ getPlayerIds }) => {
-      const { p1Id, p2Id } = getPlayerIds(config);
-      if (p === p1Id || p === p2Id || p === 'kevin' || p === 'iara') {
+    import('../../../features/auth/playerIds').then(({ isConfiguredPlayer }) => {
+      if (isConfiguredPlayer(p, config)) {
         import('../../../services/gameRecords').then(({ getRecord }) => {
           getRecord('snake', p).then(score => {
             if (score !== null) {
@@ -468,9 +467,8 @@ export function useSnakeGame() {
         // Persiste no Firestore só para jogadores identificados
         const player = playerRef.current;
         const config = useSiteConfigStore.getState().config;
-        import('../../../features/auth/playerIds').then(({ getPlayerIds }) => {
-          const { p1Id, p2Id } = getPlayerIds(config);
-          if (player === p1Id || player === p2Id || player === 'kevin' || player === 'iara') {
+        import('../../../features/auth/playerIds').then(({ isConfiguredPlayer }) => {
+          if (isConfiguredPlayer(player, config)) {
             saveRecordIfBetter('snake', player, s.highScore);
           }
         });

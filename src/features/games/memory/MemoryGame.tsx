@@ -9,7 +9,7 @@ import type { AlbumForGame } from './selectPhotosForGame';
 import { saveMemoryRecordIfBetter } from '../../../services/gameRecords';
 import { usePlayerIdentityStore } from '../../../store/usePlayerIdentityStore';
 import { useSiteConfigStore } from '../../../store/siteConfigStore';
-import { getPlayerIds } from '../../auth/playerIds';
+import { isConfiguredPlayer } from '../../auth/playerIds';
 import { RankingModal } from '../ranking/RankingModal';
 import {
   DIFFICULTIES,
@@ -438,8 +438,7 @@ export function MemoryGame({ albums, winMessage }: MemoryGameProps) {
     setFinalScore(final);
     setScreen('won');
 
-    const { p1Id, p2Id } = getPlayerIds(config);
-    if (!didSaveRef.current && (player === p1Id || player === p2Id || player === 'kevin' || player === 'iara')) {
+    if (!didSaveRef.current && isConfiguredPlayer(player, config)) {
       didSaveRef.current = true;
       void saveMemoryRecordIfBetter(player, final, elapsed, activeDiff.id, maxCombo);
     }
@@ -715,7 +714,7 @@ export function MemoryGame({ albums, winMessage }: MemoryGameProps) {
                 Ranking do Casal
               </span>
               <span className="text-white/40 text-[10px] font-mono">
-                Kevin vs Iara · Ver placar geral
+                {config?.couple?.partner1?.name || 'Parceiro 1'} vs {config?.couple?.partner2?.name || 'Parceiro 2'} · Ver placar geral
               </span>
             </div>
           </button>

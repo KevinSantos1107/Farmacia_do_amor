@@ -28,7 +28,12 @@ export default function App() {
 
   // Inject dynamic <title>, PWA manifest, and <meta description> from siteConfig once loaded
   useEffect(() => {
-    if (!config) return;
+    const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+    const isSales =
+      pathname.startsWith('/criar') ||
+      pathname.startsWith('/vendas') ||
+      pathname.startsWith('/montar');
+    if (!config || isSales) return;
     const coupleName = getCoupleDisplayName(config.couple);
     const desc =
       (config as { seo?: { description?: string } }).seo?.description ||
@@ -37,7 +42,12 @@ export default function App() {
     applySiteMetadata(coupleName, config.id, desc);
   }, [config]);
 
-  const isAdmin = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+  const isAdmin = currentPath.startsWith('/admin');
+  const isSalesRoute =
+    currentPath.startsWith('/criar') ||
+    currentPath.startsWith('/vendas') ||
+    currentPath.startsWith('/montar');
 
   // Em rotas que começam com /admin: enquanto isLoading, mostrar apenas o Spinner com fundo escuro do admin
   if (isAdmin && isLoading) {
@@ -49,7 +59,7 @@ export default function App() {
   }
 
   // Erro: sem config e sem cache — mostra tela de erro com botão de retry no site público
-  if (!isAdmin && !isLoading && (error || !config)) {
+  if (!isAdmin && !isSalesRoute && !isLoading && (error || !config)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white">
         <div className="text-center space-y-4 px-4">

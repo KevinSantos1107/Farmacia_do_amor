@@ -8,6 +8,8 @@
  */
 import { useEffect, useState } from 'react';
 import { useAudioStore, type Track } from '../../store/useAudioStore';
+import { useSiteConfigStore } from '../../store/siteConfigStore';
+import { getCoupleDisplayName } from '../../shared/utils/siteMetadata';
 import { getPlayableAudioUrl } from '../../services/mp3/audioService';
 import { isSameAudioUrl, describeMediaError, shouldReloadTrack } from './playerLogic';
 import {
@@ -475,10 +477,11 @@ export function updateMediaSession(
       );
     }
 
+    const coupleName = getCoupleDisplayName(useSiteConfigStore.getState().config?.couple);
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.title?.trim() || 'Música',
-      artist: track.artist?.trim() || 'Kevin & Iara',
-      album: 'Farmácia do Amor',
+      artist: track.artist?.trim() || coupleName,
+      album: coupleName,
       artwork,
     });
 

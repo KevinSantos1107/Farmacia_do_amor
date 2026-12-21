@@ -4,6 +4,9 @@ import { useAuth } from '../../features/auth/AuthContext';
 import { signOut } from 'firebase/auth';
 import { auth } from '../../services/firebase/auth';
 import { ToastProvider } from '../../shared/ui/ToastProvider';
+import { useSiteConfigStore } from '../../store/siteConfigStore';
+import { isModuleEnabled } from '../../config/modules';
+import type { FeatureKey } from '../../config/siteConfig.schema';
 import {
   LogOut,
   LayoutDashboard,
@@ -24,9 +27,11 @@ import {
 
 export function AdminShell() {
   const { user } = useAuth();
+  const { config } = useSiteConfigStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const adminTitle = config?.branding?.adminTitle?.trim() || 'Engine Admin';
 
   // Exact match for /admin (Dashboard), prefix match for all others
   const isActive = (path: string) =>
@@ -39,19 +44,27 @@ export function AdminShell() {
     await signOut(auth);
     navigate('/admin/login');
   };
-  const navItems = [
+  const allNavItems: Array<{
+    label: string;
+    icon: typeof LayoutDashboard;
+    path: string;
+    module?: FeatureKey;
+  }> = [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/admin' },
     { label: 'Configurações', icon: Settings, path: '/admin/config' },
-    { label: 'Retrospectiva', icon: Sparkles, path: '/admin/retrospective' },
-    { label: 'Álbum', icon: ImageIcon, path: '/admin/album' },
-    { label: 'História', icon: History, path: '/admin/timeline' },
-    { label: 'Músicas', icon: Music, path: '/admin/playlist' },
-    { label: 'Roleta', icon: Dices, path: '/admin/roulette' },
-    { label: 'Mapa de Estrelas', icon: Compass, path: '/admin/starmap' },
-    { label: 'Quiz do Casal', icon: HelpCircle, path: '/admin/quiz' },
-    { label: 'Acessos (Links)', icon: KeyRound, path: '/admin/tokens' },
+    { label: 'Retrospectiva', icon: Sparkles, path: '/admin/retrospective', module: 'enableRetrospective' },
+    { label: 'Álbum', icon: ImageIcon, path: '/admin/album', module: 'enableAlbum' },
+    { label: 'História', icon: History, path: '/admin/timeline', module: 'enableTimeline' },
+    { label: 'Músicas', icon: Music, path: '/admin/playlist', module: 'enableMusic' },
+    { label: 'Roleta', icon: Dices, path: '/admin/roulette', module: 'enableRoulette' },
+    { label: 'Mapa de Estrelas', icon: Compass, path: '/admin/starmap', module: 'enableStarMap' },
+    { label: 'Quiz do Casal', icon: HelpCircle, path: '/admin/quiz', module: 'enableQuiz' },
+    { label: 'Acessos (Links)', icon: KeyRound, path: '/admin/tokens', module: 'enablePrivateAccess' },
     { label: 'Compartilhar', icon: Share2, path: '/admin/share' },
   ];
+  const navItems = allNavItems.filter(
+    (item) => !item.module || isModuleEnabled(config, item.module)
+  );
 
   return (
     <ToastProvider>
@@ -71,7 +84,7 @@ export function AdminShell() {
         <div className="h-16 flex items-center justify-between px-6 border-b border-slate-800">
           <div className="flex items-center">
             <span className="font-serif font-bold text-lg tracking-tight text-white">
-              Engine Admin
+              {adminTitle}
             </span>
             {user?.role === 'super_admin' && (
               <span className="ml-2 text-[10px] bg-red-500/20 text-red-400 px-2 py-0.5 rounded-full font-mono uppercase">
@@ -88,7 +101,7 @@ export function AdminShell() {
           </button>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1">
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto custom-scrollbar">
         {navItems.map((item) => {
             const active = isActive(item.path);
             return (
@@ -123,6 +136,9 @@ export function AdminShell() {
               <p className="text-xs text-indigo-400 truncate font-medium">
                 {user?.role === 'super_admin' ? '⭐ Super Admin' : '🔑 Administrador'}
               </p>
+              <p className="text-[10px] text-slate-500 font-mono truncate">
+                site: {user?.siteId || config?.id || '—'}
+              </p>
             </div>
           </div>
           <a
@@ -156,7 +172,7 @@ export function AdminShell() {
             >
               <Menu className="w-6 h-6" />
             </button>
-            <span className="font-serif font-bold text-white">Engine Admin</span>
+            <span className="font-serif font-bold text-white">{adminTitle}</span>
           </div>
           <button onClick={handleLogout} aria-label="Sair do painel" className="text-red-400 p-1">
             <LogOut className="w-5 h-5" />

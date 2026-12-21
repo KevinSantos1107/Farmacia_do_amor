@@ -5,6 +5,45 @@ export interface AcrosticItem {
   color?: string;
 }
 
+export interface SiteFeatures {
+  // Flags principais (obrigatórias — compatibilidade retroativa)
+  enableTimeline: boolean;
+  enableGames: boolean;
+  enableMusic: boolean;
+  enableAlbum: boolean;
+
+  // Seções da página inicial (opcionais — padrão true quando ausentes)
+  enableLetter?: boolean;
+  enableCountdown?: boolean;
+  enableAcrostic?: boolean;
+  enableLoveMessages?: boolean;
+
+  // Experiências especiais
+  enableMilestones?: boolean;
+  enableStarMap?: boolean;
+  enableRetrospective?: boolean;
+  enableDevotional?: boolean;
+  enableRoulette?: boolean;
+
+  // Jogos individuais (dependem de enableGames)
+  enableQuiz?: boolean;
+  enableWordGame?: boolean;
+  enableWordDuel?: boolean;
+  enableMemoryGame?: boolean;
+  enableSnake?: boolean;
+  enableSync?: boolean;
+  enableUltimateTicTacToe?: boolean;
+
+  // Plataforma e acesso
+  enableThemes?: boolean;
+  enablePrivateAccess?: boolean;
+  enableAiFeatures?: boolean;
+}
+
+export type FeatureKey = keyof SiteFeatures;
+
+export type LetterDirection = 'p1-to-p2' | 'p2-to-p1' | 'couple';
+
 export interface SiteConfig {
   id: string;
   couple: {
@@ -34,7 +73,7 @@ export interface SiteConfig {
     };
   };
   relationship: {
-    startDate: string; // ISO format e.g., '2025-10-27'
+    startDate: string; // ISO format e.g., '2024-06-12'
   };
   theme: {
     colors: {
@@ -52,16 +91,27 @@ export interface SiteConfig {
       body: string;
     };
   };
-  features: {
-    enableTimeline: boolean;
-    enableGames: boolean;
-    enableMusic: boolean;
-    enableAlbum: boolean;
-  };
+  features: SiteFeatures;
+  /** Imagem de capa exibida na seção da carta (fallback: /capa_principal.webp) */
+  coverImageUrl?: string;
+  _coverImagePublicId?: string;
+  /** Subtítulo exibido abaixo dos nomes no Hero */
+  heroSubtitle?: string;
+  /** Mensagens românticas aleatórias */
   loveMessages?: string[];
   loveMessagesTitle?: string;
+  /** Carta de amor */
   letter?: {
     paragraphs?: string[];
+    greeting?: string;
+    closing?: string;
+    direction?: LetterDirection;
   };
   acrostic?: AcrosticItem[];
+  /** Identidade visual / white-label opcional */
+  branding?: {
+    menuTitle?: string;
+    adminTitle?: string;
+    supportEmail?: string;
+  };
 }

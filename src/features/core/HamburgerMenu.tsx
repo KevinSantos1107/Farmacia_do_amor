@@ -9,6 +9,9 @@ import {
 import { cn } from '../../shared/utils/cn';
 import { useThemeStore } from '../../store/useThemeStore';
 import { useModalsStore, type ModalType } from '../../store/useModalsStore';
+import { useSiteConfigStore } from '../../store/siteConfigStore';
+import { isModuleEnabled } from '../../config/modules';
+import type { FeatureKey } from '../../config/siteConfig.schema';
 import { lockBodyScroll } from '../../shared/utils/scrollLock';
 import { useOverlayHistory } from '../../shared/hooks/useOverlayHistory';
 import { removeNavigationLayer } from '../../shared/utils/navigationStack';
@@ -62,15 +65,20 @@ const THEME_OPTIONS = [
 ] as const;
 
 // ─── Nav sections for "Navegação" ─────────────────────────────────────────────
-const NAV_SECTIONS = [
+const NAV_SECTIONS: {
+  id: string;
+  label: string;
+  Icon: React.ElementType;
+  module?: FeatureKey;
+}[] = [
   { id: 'section-hero',      label: 'Início',         Icon: Home },
-  { id: 'section-carta',     label: 'Carta',          Icon: Mail },
-  { id: 'section-contador',  label: 'Contador',       Icon: Timer },
-  { id: 'section-musica',    label: 'Música',         Icon: Music },
-  { id: 'section-albuns',    label: 'Álbuns',         Icon: Images },
-  { id: 'section-acrostico', label: 'Acróstico',      Icon: SpellCheck2 },
-  { id: 'section-mensagens', label: 'Mensagens',      Icon: MessageCircleHeart },
-  { id: 'section-historia',  label: 'Nossa História', Icon: Clock },
+  { id: 'section-carta',     label: 'Carta',          Icon: Mail,               module: 'enableLetter' },
+  { id: 'section-contador',  label: 'Contador',       Icon: Timer,              module: 'enableCountdown' },
+  { id: 'section-musica',    label: 'Música',         Icon: Music,              module: 'enableMusic' },
+  { id: 'section-albuns',    label: 'Álbuns',         Icon: Images,             module: 'enableAlbum' },
+  { id: 'section-acrostico', label: 'Acróstico',      Icon: SpellCheck2,        module: 'enableAcrostic' },
+  { id: 'section-mensagens', label: 'Mensagens',      Icon: MessageCircleHeart, module: 'enableLoveMessages' },
+  { id: 'section-historia',  label: 'Nossa História', Icon: Clock,              module: 'enableTimeline' },
 ];
 
 const INTERACTIVE_ITEMS: {
@@ -78,15 +86,16 @@ const INTERACTIVE_ITEMS: {
   modal: ModalType;
   route: string;
   Icon: React.ElementType;
+  module: FeatureKey;
 }[] = [
-  { modal: 'universe',     label: 'Universo de Marcos', route: '/universe',   Icon: Sparkles },
-  { modal: 'word-game',    label: 'Jogo de Palavras', route: '/word-game',   Icon: Gamepad2 },
-  { modal: 'snake',        label: 'Cobrinha',         route: '/snake',       Icon: Worm },
-  { modal: 'star-map',     label: 'Mapa das Estrelas', route: '/star-map',   Icon: Stars },
-  { modal: 'couple-quiz',  label: 'Quiz do Casal',    route: '/quiz',        Icon: MessageCircleHeart },
-  { modal: 'memory-game',            label: 'Jogo da Memória',   route: '/memory-game',          Icon: Layers },
-  { modal: 'sync',                   label: 'Sincronia',         route: '/sync',                 Icon: Heart },
-  { modal: 'ultimate-tic-tac-toe', label: 'Jogo da Velha Supreme', route: '/ultimate-tic-tac-toe', Icon: Grid3X3 },
+  { modal: 'universe',              label: 'Universo de Marcos',    route: '/universe',             Icon: Sparkles,           module: 'enableMilestones' },
+  { modal: 'word-game',             label: 'Jogo de Palavras',      route: '/word-game',            Icon: Gamepad2,           module: 'enableWordGame' },
+  { modal: 'snake',                 label: 'Cobrinha',              route: '/snake',                Icon: Worm,               module: 'enableSnake' },
+  { modal: 'star-map',              label: 'Mapa das Estrelas',     route: '/star-map',             Icon: Stars,              module: 'enableStarMap' },
+  { modal: 'couple-quiz',           label: 'Quiz do Casal',         route: '/quiz',                 Icon: MessageCircleHeart, module: 'enableQuiz' },
+  { modal: 'memory-game',           label: 'Jogo da Memória',       route: '/memory-game',          Icon: Layers,             module: 'enableMemoryGame' },
+  { modal: 'sync',                  label: 'Sincronia',             route: '/sync',                 Icon: Heart,              module: 'enableSync' },
+  { modal: 'ultimate-tic-tac-toe',  label: 'Jogo da Velha Supreme', route: '/ultimate-tic-tac-toe', Icon: Grid3X3,            module: 'enableUltimateTicTacToe' },
 ];
 
 const MENU_STORAGE_KEYS = {
@@ -117,6 +126,18 @@ export function HamburgerMenu() {
 
   const { activeTheme, setTheme } = useThemeStore();
   const { openModal } = useModalsStore();
+  const { config } = useSiteConfigStore();
+
+  const visibleNavSections = NAV_SECTIONS.filter(
+    (sec) => !sec.module || isModuleEnabled(config, sec.module)
+  );
+  const visibleInteractiveItems = INTERACTIVE_ITEMS.filter((item) =>
+    isModuleEnabled(config, item.module)
+  );
+  const showThemes = isModuleEnabled(config, 'enableThemes');
+  const showDevotional = isModuleEnabled(config, 'enableDevotional');
+  const showRetrospective = isModuleEnabled(config, 'enableRetrospective');
+  const menuTitle = config?.branding?.menuTitle?.trim() || 'Nosso Espaço';
 
   useOverlayHistory({
     id: 'hamburger-menu',
@@ -243,7 +264,7 @@ export function HamburgerMenu() {
                 className="text-base font-serif font-bold text-white tracking-wide"
                 style={{ textShadow: '0 0 12px var(--theme-primary)' }}
               >
-                Nosso Espaço
+                {menuTitle}
               </h2>
             </div>
             <button
@@ -278,7 +299,7 @@ export function HamburgerMenu() {
                 isNavOpen ? 'max-h-[420px] opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
               )}>
                 <div className="flex flex-col gap-1 mt-1">
-                  {NAV_SECTIONS.map((sec) => (
+                  {visibleNavSections.map((sec) => (
                     <button
                       key={sec.id}
                       onClick={() => handleScrollTo(sec.id)}
@@ -294,132 +315,144 @@ export function HamburgerMenu() {
               </div>
             </div>
 
-            <div className="h-px bg-white/8 my-0.5" />
-
             {/* ── INTERATIVOS ───────────────────────────────── */}
-            <div className="mb-0.5">
-              <button
-                type="button"
-                aria-expanded={isInterOpen}
-                onClick={() => {
-                  const next = !isInterOpen;
-                  setIsInterOpen(next);
-                  try { localStorage.setItem(MENU_STORAGE_KEYS.inter, String(next)); } catch {}
-                }}
-                className="flex items-center justify-between w-full px-3 py-2 rounded-xl text-white/45 hover:text-white/80 hover:bg-white/5 transition-colors text-[11px] font-bold uppercase tracking-[0.15em] cursor-pointer"
-              >
-                <span>Interativos</span>
-                <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-300', isInterOpen && 'rotate-180')} />
-              </button>
+            {visibleInteractiveItems.length > 0 && (
+              <>
+                <div className="h-px bg-white/8 my-0.5" />
+                <div className="mb-0.5">
+                  <button
+                    type="button"
+                    aria-expanded={isInterOpen}
+                    onClick={() => {
+                      const next = !isInterOpen;
+                      setIsInterOpen(next);
+                      try { localStorage.setItem(MENU_STORAGE_KEYS.inter, String(next)); } catch {}
+                    }}
+                    className="flex items-center justify-between w-full px-3 py-2 rounded-xl text-white/45 hover:text-white/80 hover:bg-white/5 transition-colors text-[11px] font-bold uppercase tracking-[0.15em] cursor-pointer"
+                  >
+                    <span>Interativos</span>
+                    <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-300', isInterOpen && 'rotate-180')} />
+                  </button>
 
-              <div className={cn(
-                'overflow-hidden transition-all duration-300',
-                isInterOpen ? 'max-h-[420px] opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
-              )}>
-                <div className="flex flex-col gap-1 mt-1">
-                  {INTERACTIVE_ITEMS.map((item) => (
-                    <button
-                      key={item.modal}
-                      onClick={() => handleOpenModal(item.modal, item.route)}
-                      className="group flex items-center gap-3 px-2.5 py-2 rounded-xl text-white/80 hover:bg-white/[0.06] hover:text-white active:scale-[0.98] transition-all text-sm w-full text-left cursor-pointer"
-                    >
-                      <div className="w-7 h-7 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-white/60 group-hover:text-[var(--theme-secondary)] group-hover:bg-[var(--theme-primary)]/15 group-hover:border-[var(--theme-primary)]/30 group-hover:scale-105 transition-all shrink-0">
-                        <item.Icon className="w-3.5 h-3.5" style={{ shapeRendering: 'geometricPrecision' }} />
-                      </div>
-                      <span className="font-medium text-white/85 group-hover:text-white transition-colors">{item.label}</span>
-                    </button>
-                  ))}
+                  <div className={cn(
+                    'overflow-hidden transition-all duration-300',
+                    isInterOpen ? 'max-h-[420px] opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+                  )}>
+                    <div className="flex flex-col gap-1 mt-1">
+                      {visibleInteractiveItems.map((item) => (
+                        <button
+                          key={item.modal}
+                          onClick={() => handleOpenModal(item.modal, item.route)}
+                          className="group flex items-center gap-3 px-2.5 py-2 rounded-xl text-white/80 hover:bg-white/[0.06] hover:text-white active:scale-[0.98] transition-all text-sm w-full text-left cursor-pointer"
+                        >
+                          <div className="w-7 h-7 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-white/60 group-hover:text-[var(--theme-secondary)] group-hover:bg-[var(--theme-primary)]/15 group-hover:border-[var(--theme-primary)]/30 group-hover:scale-105 transition-all shrink-0">
+                            <item.Icon className="w-3.5 h-3.5" style={{ shapeRendering: 'geometricPrecision' }} />
+                          </div>
+                          <span className="font-medium text-white/85 group-hover:text-white transition-colors">{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-
-            <div className="h-px bg-white/8 my-0.5" />
+              </>
+            )}
 
             {/* ── TEMAS ─────────────────────────────────────── */}
-            <div className="mb-0.5">
-              <button
-                type="button"
-                aria-expanded={isThemeOpen}
-                onClick={() => {
-                  const next = !isThemeOpen;
-                  setIsThemeOpen(next);
-                  try { localStorage.setItem(MENU_STORAGE_KEYS.theme, String(next)); } catch {}
-                }}
-                className="flex items-center justify-between w-full px-3 py-2 rounded-xl text-white/45 hover:text-white/80 hover:bg-white/5 transition-colors text-[11px] font-bold uppercase tracking-[0.15em] cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <Palette className="w-3.5 h-3.5" />
-                  <span>Temas</span>
-                </div>
-                <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-300', isThemeOpen && 'rotate-180')} />
-              </button>
+            {showThemes && (
+              <>
+                <div className="h-px bg-white/8 my-0.5" />
+                <div className="mb-0.5">
+                  <button
+                    type="button"
+                    aria-expanded={isThemeOpen}
+                    onClick={() => {
+                      const next = !isThemeOpen;
+                      setIsThemeOpen(next);
+                      try { localStorage.setItem(MENU_STORAGE_KEYS.theme, String(next)); } catch {}
+                    }}
+                    className="flex items-center justify-between w-full px-3 py-2 rounded-xl text-white/45 hover:text-white/80 hover:bg-white/5 transition-colors text-[11px] font-bold uppercase tracking-[0.15em] cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Palette className="w-3.5 h-3.5" />
+                      <span>Temas</span>
+                    </div>
+                    <ChevronDown className={cn('w-3.5 h-3.5 transition-transform duration-300', isThemeOpen && 'rotate-180')} />
+                  </button>
 
-              <div className={cn(
-                'overflow-hidden transition-all duration-300',
-                isThemeOpen ? 'max-h-[300px] opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
-              )}>
-                <div className="grid grid-cols-4 gap-2.5 mt-2.5 px-2 pb-2">
-                  {THEME_OPTIONS.map((theme) => {
-                    const isActive = activeTheme === theme.id;
-                    return (
-                      <button
-                        key={theme.id}
-                        title={theme.label}
-                        onClick={() => {
-                          setTheme(theme.id);
-                          setIsOpen(false);
-                        }}
-                        className={cn(
-                          'flex items-center justify-center w-11 h-11 mx-auto rounded-xl border transition-all duration-300 cursor-pointer',
-                          'bg-gradient-to-br',
-                          theme.bg,
-                          theme.border,
-                          isActive
-                            ? 'ring-2 ring-[var(--theme-primary)] scale-105 shadow-lg'
-                            : 'opacity-40 hover:opacity-100 hover:scale-105'
-                        )}
-                        style={isActive ? { boxShadow: `0 0 16px ${theme.color}60` } : {}}
-                      >
-                        <theme.Icon className="w-5 h-5" style={{ color: isActive ? '#fff' : theme.color, shapeRendering: 'geometricPrecision' }} />
-                      </button>
-                    );
-                  })}
+                  <div className={cn(
+                    'overflow-hidden transition-all duration-300',
+                    isThemeOpen ? 'max-h-[300px] opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+                  )}>
+                    <div className="grid grid-cols-4 gap-2.5 mt-2.5 px-2 pb-2">
+                      {THEME_OPTIONS.map((theme) => {
+                        const isActive = activeTheme === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            title={theme.label}
+                            onClick={() => {
+                              setTheme(theme.id);
+                              setIsOpen(false);
+                            }}
+                            className={cn(
+                              'flex items-center justify-center w-11 h-11 mx-auto rounded-xl border transition-all duration-300 cursor-pointer',
+                              'bg-gradient-to-br',
+                              theme.bg,
+                              theme.border,
+                              isActive
+                                ? 'ring-2 ring-[var(--theme-primary)] scale-105 shadow-lg'
+                                : 'opacity-40 hover:opacity-100 hover:scale-105'
+                            )}
+                            style={isActive ? { boxShadow: `0 0 16px ${theme.color}60` } : {}}
+                          >
+                            <theme.Icon className="w-5 h-5" style={{ color: isActive ? '#fff' : theme.color, shapeRendering: 'geometricPrecision' }} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </div>
-
-            <div className="h-px bg-white/8 my-0.5" />
+              </>
+            )}
 
             {/* ── DEVOCIONAL DO CASAL ───────────────────────── */}
-            <button
-              onClick={() => handleOpenModal('devotional', '/devotional')}
-              className="flex items-center gap-3 px-2.5 py-2 rounded-xl text-white/80 hover:bg-[#D4AF37]/15 hover:text-[#D4AF37] active:scale-[0.98] transition-all text-sm w-full font-medium group cursor-pointer"
-            >
-              <div className="w-7 h-7 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37] shrink-0 group-hover:scale-105 transition-transform">
-                <BookOpen className="w-3.5 h-3.5" />
-              </div>
-              <div className="text-left flex-1 min-w-0">
-                <span className="block text-sm font-medium text-white/90 group-hover:text-[#D4AF37] transition-colors leading-tight">
-                  Devocional do Casal
-                </span>
-                <span className="block text-[11px] text-[#D4AF37]/70 font-light truncate mt-0.5">
-                  Palavra e oração a dois
-                </span>
-              </div>
-            </button>
-
-            <div className="h-px bg-white/8 my-0.5" />
+            {showDevotional && (
+              <>
+                <div className="h-px bg-white/8 my-0.5" />
+                <button
+                  onClick={() => handleOpenModal('devotional', '/devotional')}
+                  className="flex items-center gap-3 px-2.5 py-2 rounded-xl text-white/80 hover:bg-[#D4AF37]/15 hover:text-[#D4AF37] active:scale-[0.98] transition-all text-sm w-full font-medium group cursor-pointer"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-[#D4AF37]/15 border border-[#D4AF37]/30 flex items-center justify-center text-[#D4AF37] shrink-0 group-hover:scale-105 transition-transform">
+                    <BookOpen className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="text-left flex-1 min-w-0">
+                    <span className="block text-sm font-medium text-white/90 group-hover:text-[#D4AF37] transition-colors leading-tight">
+                      Devocional do Casal
+                    </span>
+                    <span className="block text-[11px] text-[#D4AF37]/70 font-light truncate mt-0.5">
+                      Palavra e oração a dois
+                    </span>
+                  </div>
+                </button>
+              </>
+            )}
 
             {/* ── RETROSPECTIVA ─────────────────────────────── */}
-            <button
-              onClick={() => handleOpenModal(null, '/retrospective')}
-              className="flex items-center gap-3 px-2.5 py-2 rounded-xl text-white/70 hover:bg-white/[0.06] hover:text-white active:scale-[0.98] transition-all text-sm w-full group cursor-pointer"
-            >
-              <div className="w-7 h-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-300 group-hover:scale-105 group-hover:bg-purple-500/20 transition-all shrink-0">
-                <PlayCircle className="w-3.5 h-3.5" />
-              </div>
-              <span className="font-medium text-white/85 group-hover:text-white transition-colors">Retrospectiva</span>
-            </button>
+            {showRetrospective && (
+              <>
+                <div className="h-px bg-white/8 my-0.5" />
+                <button
+                  onClick={() => handleOpenModal(null, '/retrospective')}
+                  className="flex items-center gap-3 px-2.5 py-2 rounded-xl text-white/70 hover:bg-white/[0.06] hover:text-white active:scale-[0.98] transition-all text-sm w-full group cursor-pointer"
+                >
+                  <div className="w-7 h-7 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-300 group-hover:scale-105 group-hover:bg-purple-500/20 transition-all shrink-0">
+                    <PlayCircle className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="font-medium text-white/85 group-hover:text-white transition-colors">Retrospectiva</span>
+                </button>
+              </>
+            )}
 
           </nav>
         </div>

@@ -6,6 +6,7 @@ import { db } from '../../services/firebase/config';
 import { useSiteConfigStore } from '../../store/siteConfigStore';
 import { useSiteId } from '../../services/firestore/paths';
 import { getPlayerIds } from '../../features/auth/playerIds';
+import { isModuleEnabled } from '../../config/modules';
 import type { QuizQuestion, QuizConfig } from '../../features/quiz/schema';
 import { DEFAULT_QUIZ_CONFIG } from '../../features/quiz/schema';
 import { Plus, Save, Trash2, Image as ImageIcon, EyeOff, AlertTriangle, Brain, Sparkles, RefreshCw, CheckCircle2 } from 'lucide-react';
@@ -20,6 +21,8 @@ import {
 } from '../../features/quiz/services/aiQuizService';
 import { useQuizStore } from '../../features/quiz/store/useQuizStore';
 import { AdminPageHeader } from './AdminPageHeader';
+import { useToast } from '../../shared/ui/ToastProvider';
+import { ConfirmModal } from '../../shared/ui/ConfirmModal';
 
 const EMPTY_FORM: CoupleStoryData = {
   names: '',
@@ -38,7 +41,7 @@ const FIELD_CONFIG: Array<{
   placeholder: string;
   emoji: string;
 }> = [
-  { key: 'names', label: 'Nomes do casal', placeholder: 'Ex: Kevin e Iara', emoji: '💑' },
+  { key: 'names', label: 'Nomes do casal', placeholder: 'Ex: Ana e Lucas', emoji: '💑' },
   { key: 'dates', label: 'Datas e momentos importantes', placeholder: 'Ex: Se conheceram em 10/03/2022...', emoji: '📅' },
   { key: 'places', label: 'Lugares especiais', placeholder: 'Ex: Restaurante favorito...', emoji: '📍' },
   { key: 'phrases', label: 'Frases marcantes, apelidos e piadas internas', placeholder: 'Ex: Apelido dela...', emoji: '💬' },
@@ -56,8 +59,10 @@ const getPrefix = (gender?: string) => {
 
 export default function QuizEditor() {
   const { config: siteConfig } = useSiteConfigStore();
+  const { show } = useToast();
   const siteId = useSiteId();
   const { p1Id, p2Id } = getPlayerIds(siteConfig);
+  const aiEnabled = isModuleEnabled(siteConfig, 'enableAiFeatures');
   
   const p1Name = siteConfig?.couple?.partner1?.name || p1Id;
   const p1Gender = siteConfig?.couple?.partner1?.gender;
@@ -86,6 +91,10 @@ export default function QuizEditor() {
   const [aiStatus, setAiStatus] = useState<'idle' | 'generating' | 'saving' | 'done' | 'error'>('idle');
   const [aiStatusMsg, setAiStatusMsg] = useState('');
   const [existingAiCount, setExistingAiCount] = useState<number | null>(null);
+  const [questionToDelete, setQuestionToDelete] = useState<QuizQuestion | null>(null);
+  const [isDeletingQuestion, setIsDeletingQuestion] = useState(false);
+  const [confirmDeleteAiOpen, setConfirmDeleteAiOpen] = useState(false);
+  const [isDeletingAi, setIsDeletingAi] = useState(false);
 
   // Pre-fill names when available
   useEffect(() => {
@@ -159,10 +168,10 @@ export default function QuizEditor() {
       if (siteId) {
         useQuizStore.getState().loadQuizData(siteId, true).catch(() => {});
       }
-      alert('Salvo com sucesso!');
+      show('Alterações do quiz salvas com sucesso!', 'ok');
     } catch (e) {
       console.error(e);
-      alert('Erro ao salvar');
+      show('Não foi possível salvar o quiz. Tente novamente.', 'err');
     } finally {
       setIsSaving(false);
     }
@@ -193,12 +202,27 @@ export default function QuizEditor() {
     }
   };
 
-  const handleDeleteQuestion = async (id: string) => {
-    if (!confirm('Excluir pergunta?')) return;
-    if (!id.startsWith('new-') && siteId) {
-      await deleteDoc(doc(db, 'sites', siteId, 'quiz_questions', id));
+  const handleDeleteQuestion = (id: string) => {
+    const target = questions.find((q) => q.id === id) || null;
+    setQuestionToDelete(target);
+  };
+
+  const confirmDeleteQuestion = async () => {
+    if (!questionToDelete) return;
+    setIsDeletingQuestion(true);
+    try {
+      if (!questionToDelete.id.startsWith('new-') && siteId) {
+        await deleteDoc(doc(db, 'sites', siteId, 'quiz_questions', questionToDelete.id));
+      }
+      setQuestions((prev) => prev.filter((q) => q.id !== questionToDelete.id));
+      show('Pergunta removida do quiz!', 'ok');
+      setQuestionToDelete(null);
+    } catch (e) {
+      console.error(e);
+      show('Erro ao remover pergunta do quiz.', 'err');
+    } finally {
+      setIsDeletingQuestion(false);
     }
-    setQuestions(questions.filter((q) => q.id !== id));
   };
 
   // ==========================================
@@ -250,6 +274,7 @@ export default function QuizEditor() {
 
       const payloadToSend: CoupleStoryData = {
         ...aiForm,
+        ...(siteId ? { siteId } : {}),
         ...(existingQuestionsTexts.length > 0 ? { existingQuestions: existingQuestionsTexts } : {}),
       };
 
@@ -280,8 +305,12 @@ export default function QuizEditor() {
     }
   };
 
-  const handleDeleteAi = async () => {
-    if (!confirm(`Deletar todas as ${existingAiCount} perguntas de IA? Essa ação não pode ser desfeita.`)) return;
+  const handleDeleteAi = () => {
+    setConfirmDeleteAiOpen(true);
+  };
+
+  const confirmDeleteAi = async () => {
+    setIsDeletingAi(true);
     try {
       setAiStatus('saving');
       setAiStatusMsg('Deletando...');
@@ -292,10 +321,15 @@ export default function QuizEditor() {
       }
       setAiStatus('idle');
       setAiStatusMsg('');
+      setConfirmDeleteAiOpen(false);
+      show('Perguntas geradas por IA removidas com sucesso!', 'ok');
     } catch (err: unknown) {
       setAiStatus('error');
       const msg = err instanceof Error ? err.message : String(err);
       setAiStatusMsg(`Erro ao deletar: ${msg}`);
+      show('Erro ao remover perguntas de IA.', 'err');
+    } finally {
+      setIsDeletingAi(false);
     }
   };
 
@@ -430,14 +464,16 @@ export default function QuizEditor() {
         >
           Perguntas {prefix2} {p2Name}
         </button>
-        <button
-          onClick={() => setActiveTab('ai')}
-          className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition-colors flex items-center gap-2 ${
-            activeTab === 'ai' ? 'border-purple-500 text-purple-400' : 'border-transparent text-white/60 hover:text-white hover:border-white/20'
-          }`}
-        >
-          <Brain className="w-4 h-4" /> Perguntas da IA
-        </button>
+        {aiEnabled && (
+          <button
+            onClick={() => setActiveTab('ai')}
+            className={`px-4 py-3 font-medium text-sm whitespace-nowrap border-b-2 transition-colors flex items-center gap-2 ${
+              activeTab === 'ai' ? 'border-purple-500 text-purple-400' : 'border-transparent text-white/60 hover:text-white hover:border-white/20'
+            }`}
+          >
+            <Brain className="w-4 h-4" /> Perguntas da IA
+          </button>
+        )}
       </div>
 
       {/* TABS CONTENT - PERGUNTAS MANUAIS (P1 ou P2) */}
@@ -553,7 +589,7 @@ export default function QuizEditor() {
       )}
 
       {/* TABS CONTENT - IA */}
-      {activeTab === 'ai' && (
+      {aiEnabled && activeTab === 'ai' && (
         <div className="space-y-6 animate-in fade-in duration-300">
           <div className="flex items-start gap-3 bg-purple-500/10 border border-purple-500/20 rounded-xl p-4">
             <Sparkles className="w-5 h-5 text-purple-400 shrink-0 mt-0.5" />
@@ -677,6 +713,58 @@ export default function QuizEditor() {
           </div>
         </div>
       )}
+
+      {/* Modal #5: Confirmação personalizada para excluir pergunta manual */}
+      <ConfirmModal
+        isOpen={Boolean(questionToDelete)}
+        onClose={() => setQuestionToDelete(null)}
+        onConfirm={confirmDeleteQuestion}
+        variant="danger"
+        isLoading={isDeletingQuestion}
+        title="Excluir pergunta do quiz?"
+        message={
+          questionToDelete ? (
+            <>
+              Você está prestes a excluir{' '}
+              {questionToDelete.question.trim() ? (
+                <strong className="text-white">&ldquo;{questionToDelete.question}&rdquo;</strong>
+              ) : (
+                <strong className="text-white">esta pergunta sem texto</strong>
+              )}
+              .
+            </>
+          ) : null
+        }
+        hint="A pergunta será removida do quiz permanentemente. Essa ação não pode ser desfeita."
+        confirmText="Excluir pergunta"
+        cancelText="Cancelar"
+      />
+
+      {/* Modal #6: Confirmação personalizada para remover todas as perguntas de IA */}
+      <ConfirmModal
+        isOpen={confirmDeleteAiOpen}
+        onClose={() => setConfirmDeleteAiOpen(false)}
+        onConfirm={confirmDeleteAi}
+        variant="danger"
+        isLoading={isDeletingAi}
+        title="Remover perguntas geradas por IA?"
+        message={
+          <>
+            Todas as{' '}
+            <strong className="text-white">
+              {existingAiCount ?? 0} {existingAiCount === 1 ? 'pergunta gerada' : 'perguntas geradas'} por IA
+            </strong>{' '}
+            serão apagadas permanentemente.
+          </>
+        }
+        hint="Suas perguntas manuais não serão afetadas. Essa ação não pode ser desfeita."
+        confirmText={
+          existingAiCount && existingAiCount > 0
+            ? `Remover ${existingAiCount} ${existingAiCount === 1 ? 'pergunta' : 'perguntas'}`
+            : 'Remover perguntas'
+        }
+        cancelText="Manter perguntas"
+      />
     </div>
   );
 }

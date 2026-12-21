@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Trophy, Flame, Swords } from 'lucide-react';
 import { RankingModal } from './ranking/RankingModal';
 import { useModalsStore } from '../../store/useModalsStore';
+import { ToastBanner, ToastMotion } from '../../shared/ui/Toast';
 
 import type { LetterCell, Question } from './word/types';
 export type { ActiveGameState } from './word/types';
@@ -464,20 +465,13 @@ export function WordGame() {
       {/* ── Toast ──────────────────────────────────────────────────────────── */}
       <AnimatePresence>
         {toast && (
-          <motion.div
-            initial={{ y: -12, opacity: 0, scale: 0.9 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: -8, opacity: 0, scale: 0.9 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="absolute top-[110px] z-50 px-4 py-2 rounded-full font-semibold text-xs text-white/90 backdrop-blur-md shadow-lg"
-            style={{
-              background: 'rgba(var(--theme-primary-rgb), 0.15)',
-              border: '1px solid rgba(var(--theme-primary-rgb), 0.3)',
-              boxShadow: '0 0 20px rgba(var(--theme-primary-rgb), 0.2)',
-            }}
+          <ToastMotion
+            motionKey={toast}
+            from="top"
+            className="absolute top-[110px] z-50 pointer-events-none max-w-[90vw]"
           >
-            {toast}
-          </motion.div>
+            <ToastBanner compact variant="warning" message={toast} />
+          </ToastMotion>
         )}
       </AnimatePresence>
 

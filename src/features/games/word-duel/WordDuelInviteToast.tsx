@@ -1,13 +1,11 @@
 /**
  * WordDuelInviteToast
  *
- * Toast de convite para o Modo Duelo — exibido para o parceiro convidado.
- * Usa um hook LEVE e dedicado em vez do useWordDuel completo para evitar
- * múltiplas subscriptions pesadas ao Firestore.
+ * Toast padronizado de convite para o Modo Duelo.
  */
 
 import { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { updateDoc, serverTimestamp } from 'firebase/firestore';
 import { Swords, X, Check } from 'lucide-react';
@@ -17,6 +15,7 @@ import { useSiteConfigStore } from '../../../store/siteConfigStore';
 import { usePlayerIdentityStore } from '../../../store/usePlayerIdentityStore';
 import { getPlayerIds, getPlayerDisplayName } from '../../auth/playerIds';
 import { getTopToastOffset } from '../../../shared/utils/safeArea';
+import { ActionToastCard, ToastMotion } from '../../../shared/ui/Toast';
 import type { WordDuelRoom } from './types';
 
 export function WordDuelInviteToast() {
@@ -34,7 +33,6 @@ export function WordDuelInviteToast() {
   const [room, setRoom] = useState<WordDuelRoom | null>(null);
   const [topOffset, setTopOffset] = useState(() => getTopToastOffset());
 
-  // Escuta compartilhada da sala do duelo
   useEffect(() => {
     if (!isPlayer || !roomId) return;
     const siteId = getCurrentSiteId();
@@ -43,7 +41,6 @@ export function WordDuelInviteToast() {
     });
   }, [isPlayer, roomId]);
 
-  // Ajuste de offset ao redimensionar
   useEffect(() => {
     const updateOffset = () => setTopOffset(getTopToastOffset());
     window.addEventListener('resize', updateOffset);
@@ -93,40 +90,29 @@ export function WordDuelInviteToast() {
   return (
     <AnimatePresence>
       {isInvited && (
-        <motion.div
-          key="word-duel-invite-toast"
-          initial={{ opacity: 0, y: -50, scale: 0.9 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -50, scale: 0.9 }}
+        <ToastMotion
+          motionKey="word-duel-invite-toast"
+          from="top"
           style={{ top: topOffset }}
-          className="fixed left-1/2 -translate-x-1/2 z-50 flex flex-col gap-3 p-4 bg-gray-900 border border-amber-500/50 rounded-2xl shadow-2xl w-80"
+          className="fixed left-1/2 -translate-x-1/2 z-50"
         >
-          <div className="flex items-start gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
-              <Swords className="w-4 h-4" />
-            </div>
-            <div>
-              <h4 className="text-white font-bold text-sm">Desafio de Palavras!</h4>
-              <p className="text-white/60 text-xs mt-0.5">{partnerName} te chamou para um duelo</p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={handleReject}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold text-gray-400 bg-white/5 hover:bg-white/10 transition-all"
-            >
-              <X className="w-3.5 h-3.5" />
-              Recusar
-            </button>
-            <button
-              onClick={handleAccept}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-amber-500 to-rose-500 hover:opacity-90 shadow-lg shadow-rose-500/25 transition-all"
-            >
-              <Check className="w-3.5 h-3.5" />
-              Aceitar
-            </button>
-          </div>
-        </motion.div>
+          <ActionToastCard
+            icon={<Swords className="w-4 h-4" />}
+            title="Desafio de Palavras"
+            description={`${partnerName} te chamou para um duelo`}
+            secondaryAction={{
+              label: 'Recusar',
+              icon: <X className="w-3.5 h-3.5" />,
+              variant: 'neutral',
+              onClick: handleReject,
+            }}
+            primaryAction={{
+              label: 'Aceitar',
+              icon: <Check className="w-3.5 h-3.5" />,
+              onClick: handleAccept,
+            }}
+          />
+        </ToastMotion>
       )}
     </AnimatePresence>
   );

@@ -1,8 +1,9 @@
 import { useRef, useState, useEffect } from 'react';
-import { Plus, Trash2, Loader2, AlertTriangle } from 'lucide-react';
+import { Plus, Trash2, Loader2 } from 'lucide-react';
 import { AvatarCropModal } from './AvatarCropModal';
 import { useAvatarUpload, type PartnerKey } from './useAvatarUpload';
 import { useToast } from '../../shared/ui/ToastProvider';
+import { ConfirmModal } from '../../shared/ui/ConfirmModal';
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const MAX_SIZE_MB = 10;
@@ -166,47 +167,19 @@ export function AvatarPicker({
           )}
         </div>
 
-          {/* Modal de confirmação de exclusão */}
-        {showDeleteModal && (
-          <div className="fixed inset-0 z-[250] flex items-center justify-center p-4">
-            <div
-              className="fixed inset-0 bg-black/75 backdrop-blur-sm"
-              onClick={() => setShowDeleteModal(false)}
-            />
-            <div className="relative z-[251] w-full max-w-[310px] sm:max-w-xs bg-slate-900/95 backdrop-blur-md border border-slate-700/60 rounded-3xl shadow-2xl p-5 text-white ring-1 ring-white/10 animate-in fade-in zoom-in-95 duration-200">
-              <div className="flex items-center gap-3 mb-2.5">
-                <div className="w-8 h-8 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center flex-shrink-0">
-                  <AlertTriangle className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-semibold text-white tracking-tight">Excluir foto?</h3>
-                  <p className="text-[11px] text-slate-400">Esta ação não pode ser desfeita</p>
-                </div>
-              </div>
-
-              <p className="text-xs text-slate-300 mb-4 leading-relaxed">
-                A foto personalizada será removida. Você poderá cadastrar uma nova imagem após a exclusão.
-              </p>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setShowDeleteModal(false)}
-                  className="flex-1 py-2 px-3 rounded-xl border border-slate-700/70 text-slate-300 hover:text-white hover:bg-slate-800 text-xs sm:text-sm font-medium transition-all active:scale-95 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteConfirm}
-                  className="flex-1 py-2 px-3 rounded-xl bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs sm:text-sm font-semibold transition-all shadow-md shadow-red-900/30 cursor-pointer"
-                >
-                  Excluir
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {/* Modal de confirmação padronizado de exclusão */}
+        <ConfirmModal
+          isOpen={showDeleteModal}
+          onClose={() => setShowDeleteModal(false)}
+          onConfirm={handleDeleteConfirm}
+          variant="danger"
+          isLoading={isDeleting}
+          title="Excluir foto personalizada?"
+          message="A foto personalizada será removida e voltará para o avatar padrão."
+          hint="Esta ação não pode ser desfeita. Você poderá enviar outra foto depois."
+          confirmText="Excluir foto"
+          cancelText="Cancelar"
+        />
       </>
     );
   }

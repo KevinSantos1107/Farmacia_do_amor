@@ -5,8 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/Card';
 import { Button } from '../../shared/ui/Button';
 import { Input } from '../../shared/ui/Input';
 import { Spinner } from '../../shared/ui/Spinner';
-import { Save, AlertTriangle, Plus, Trash2, Heart, Sparkles, Mail, RotateCcw, ChevronDown, ChevronUp } from 'lucide-react';
-import type { SiteConfig } from '../../config/siteConfig.schema';
+import { Save, AlertTriangle, Plus, Trash2, Heart, Sparkles, Mail, RotateCcw, ChevronDown, ChevronUp, Layers, Palette, Upload } from 'lucide-react';
+import type { SiteConfig, LetterDirection } from '../../config/siteConfig.schema';
+import { MODULE_CATEGORIES, MODULE_REGISTRY, isModuleEnabled } from '../../config/modules';
+import { DEFAULT_HERO_SUBTITLE } from '../../config/defaults';
+import { uploadImage } from '../../services/cloudinary/upload';
 import { AvatarPicker } from '../../features/avatar/AvatarPicker';
 
 import { useToast } from '../../shared/ui/ToastProvider';
@@ -47,12 +50,18 @@ export default function ConfigPage() {
     relationship: config?.relationship,
     features: config?.features,
     theme: config?.theme,
+    coverImageUrl: config?.coverImageUrl ?? '',
+    heroSubtitle: config?.heroSubtitle ?? '',
+    loveMessagesTitle: config?.loveMessagesTitle ?? '',
+    branding: config?.branding ?? {},
     loveMessages: config?.loveMessages ?? [],
     acrostic: config?.acrostic ?? [],
     letter: (config?.letter?.paragraphs && config.letter.paragraphs.length > 0)
       ? config.letter
       : { paragraphs: [...DEFAULT_LETTER_PARAGRAPHS] },
   }));
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const coverInputRef = useRef<HTMLInputElement>(null);
 
   const currentAcrostic = useMemo(() => {
     if (formData.acrostic !== undefined) return formData.acrostic;
@@ -393,50 +402,275 @@ export default function ConfigPage() {
           </CardContent>
         </Card>
 
-        {/* Feature Flags */}
+        {/* Feature Flags / Catálogo de Módulos */}
         <Card className="bg-slate-800 border-slate-700 shadow-none min-w-0">
-          <CardHeader className="p-4 sm:p-6 pb-3">
-            <CardTitle className="text-slate-200 text-base sm:text-lg">Módulos Ativos</CardTitle>
+          <CardHeader className="p-4 sm:p-6 pb-3 flex flex-row items-center justify-between gap-2">
+            <CardTitle className="text-slate-200 text-base sm:text-lg flex items-center gap-2">
+              <Layers className="w-5 h-5 text-indigo-400 shrink-0" />
+              <span>Módulos Ativos</span>
+            </CardTitle>
+            <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 shrink-0">
+              {
+                MODULE_REGISTRY.filter((m) =>
+                  isModuleEnabled({ ...config, features: formData.features || config.features }, m.key)
+                ).length
+              }{' '}
+              / {MODULE_REGISTRY.length} ativos
+            </span>
           </CardHeader>
-          <CardContent className="p-4 sm:p-6 pt-0 space-y-3">
-            {(Object.keys(formData.features || {}) as Array<keyof SiteConfig['features']>).map(
-              (key) => {
-                const featureLabels: Record<string, string> = {
-                  enableTimeline: 'Linha do Tempo',
-                  enableGames: 'Jogos do Casal',
-                  enableMusic: 'Player de Músicas',
-                  enableAlbum: 'Álbum de Fotos',
-                };
-                const label = featureLabels[key] || key.replace('enable', '');
-                return (
-                  <div
-                    key={key}
-                    className="flex items-center justify-between p-3 bg-slate-900/50 rounded-lg border border-slate-700/50 gap-3"
-                  >
-                    <span className="text-slate-300 font-medium text-xs sm:text-sm">
-                      {label}
-                    </span>
-                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                      <input
-                        type="checkbox"
-                        className="sr-only peer"
-                        checked={formData.features?.[key] || false}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            features: { ...formData.features!, [key]: e.target.checked },
-                          })
-                        }
-                      />
-                      <div className="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-theme-primary" />
-                    </label>
+          <CardContent className="p-4 sm:p-6 pt-0 space-y-5 max-h-[540px] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-600 scrollbar-track-transparent">
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Módulos desligados desaparecem automaticamente da página inicial, do menu, das rotas diretas e do painel administrativo.
+            </p>
+            {MODULE_CATEGORIES.map((category) => {
+              const items = MODULE_REGISTRY.filter((m) => m.category === category.id);
+              return (
+                <div key={category.id} className="space-y-2">
+                  <div className="border-b border-slate-700/60 pb-1">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      {category.title}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">{category.description}</p>
                   </div>
-                );
-              }
-            )}
+                  <div className="space-y-2">
+                    {items.map((mod) => {
+                      const rawChecked = formData.features?.[mod.key];
+                      const checked = typeof rawChecked === 'boolean' ? rawChecked : mod.defaultEnabled;
+                      const parentOff =
+                        mod.parent !== undefined &&
+                        formData.features?.[mod.parent] === false;
+
+                      return (
+                        <div
+                          key={mod.key}
+                          className={`flex items-center justify-between p-2.5 sm:p-3 rounded-lg border gap-3 transition-opacity ${
+                            mod.parent ? 'ml-3 bg-slate-900/35 border-slate-700/40' : 'bg-slate-900/60 border-slate-700/60'
+                          } ${parentOff ? 'opacity-45' : ''}`}
+                        >
+                          <div className="min-w-0">
+                            <span className="block text-slate-200 font-medium text-xs sm:text-sm leading-tight">
+                              {mod.label}
+                            </span>
+                            <span className="block text-[11px] text-slate-400 leading-snug mt-0.5">
+                              {mod.description}
+                            </span>
+                          </div>
+                          <label className={`relative inline-flex items-center shrink-0 ${parentOff ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+                            <input
+                              type="checkbox"
+                              className="sr-only peer"
+                              disabled={parentOff}
+                              checked={checked}
+                              onChange={(e) =>
+                                setFormData({
+                                  ...formData,
+                                  features: { ...formData.features!, [mod.key]: e.target.checked },
+                                })
+                              }
+                            />
+                            <div className="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-theme-primary" />
+                          </label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       </div>
+
+      {/* Personalização & White-Label */}
+      <Card className="bg-slate-800 border-slate-700 shadow-none min-w-0">
+        <CardHeader className="p-4 sm:p-6 pb-3">
+          <CardTitle className="text-slate-200 flex items-center gap-2 text-base sm:text-lg">
+            <Palette className="w-5 h-5 text-indigo-400 shrink-0" />
+            <span>Personalização Visual &amp; White-Label</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-4 sm:p-6 pt-0 space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Capa Principal */}
+            <div className="space-y-2 md:col-span-2">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
+                Foto de Capa da Página Inicial
+              </label>
+              <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+                <div className="w-full sm:w-44 aspect-[16/10] rounded-lg overflow-hidden border border-slate-700 bg-slate-900 shrink-0">
+                  <img
+                    src={formData.coverImageUrl?.trim() || '/capa_principal.webp'}
+                    alt="Prévia da capa"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="flex-1 w-full space-y-2">
+                  <Input
+                    value={formData.coverImageUrl || ''}
+                    placeholder="https://... (vazio usa a imagem padrão /capa_principal.webp)"
+                    onChange={(e) =>
+                      setFormData({ ...formData, coverImageUrl: e.target.value })
+                    }
+                    className="bg-slate-900 border-slate-700 text-slate-200 h-9 sm:h-10 text-xs sm:text-sm"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      ref={coverInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        setIsUploadingCover(true);
+                        try {
+                          const uploaded = await uploadImage(file, `covers/${siteId}`);
+                          setFormData((prev) => ({
+                            ...prev,
+                            coverImageUrl: uploaded.secureUrl,
+                          }));
+                          show('Foto de capa enviada! Clique em Salvar Alterações para publicar.', 'info');
+                        } catch (err) {
+                          console.error(err);
+                          show('Erro ao enviar imagem de capa.', 'err');
+                        } finally {
+                          setIsUploadingCover(false);
+                          e.target.value = '';
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      isLoading={isUploadingCover}
+                      onClick={() => coverInputRef.current?.click()}
+                      className="gap-1.5 text-xs border-slate-600 text-slate-200 hover:bg-slate-700"
+                    >
+                      <Upload className="w-3.5 h-3.5" /> Enviar nova capa
+                    </Button>
+                    {formData.coverImageUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setFormData({ ...formData, coverImageUrl: '' })}
+                        className="text-xs text-slate-400 hover:text-white"
+                      >
+                        Restaurar padrão
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
+                Subtítulo do Topo (Hero)
+              </label>
+              <Input
+                value={formData.heroSubtitle || ''}
+                placeholder={DEFAULT_HERO_SUBTITLE}
+                onChange={(e) => setFormData({ ...formData, heroSubtitle: e.target.value })}
+                className="bg-slate-900 border-slate-700 text-slate-200 h-9 sm:h-10 text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
+                Título das Mensagens Românticas
+              </label>
+              <Input
+                value={formData.loveMessagesTitle || ''}
+                placeholder="Ex: Para o Amor da Minha Vida"
+                onChange={(e) =>
+                  setFormData({ ...formData, loveMessagesTitle: e.target.value })
+                }
+                className="bg-slate-900 border-slate-700 text-slate-200 h-9 sm:h-10 text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
+                Assinatura / Direção da Carta
+              </label>
+              <select
+                value={formData.letter?.direction || 'p1-to-p2'}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    letter: {
+                      ...formData.letter,
+                      direction: e.target.value as LetterDirection,
+                    },
+                  })
+                }
+                className="w-full h-9 sm:h-10 px-3 bg-slate-900 border border-slate-700 rounded-md text-white text-xs sm:text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              >
+                <option value="p1-to-p2">
+                  De {formData.couple?.partner1?.name || 'Parceiro 1'} para {formData.couple?.partner2?.name || 'Parceiro 2'}
+                </option>
+                <option value="p2-to-p1">
+                  De {formData.couple?.partner2?.name || 'Parceiro 2'} para {formData.couple?.partner1?.name || 'Parceiro 1'}
+                </option>
+                <option value="couple">Do casal (ambos assinam)</option>
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
+                Despedida da Carta
+              </label>
+              <Input
+                value={formData.letter?.closing || ''}
+                placeholder="Com todo meu amor,"
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    letter: { ...formData.letter, closing: e.target.value },
+                  })
+                }
+                className="bg-slate-900 border-slate-700 text-slate-200 h-9 sm:h-10 text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
+                Título no Menu Lateral
+              </label>
+              <Input
+                value={formData.branding?.menuTitle || ''}
+                placeholder="Nosso Espaço"
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    branding: { ...formData.branding, menuTitle: e.target.value },
+                  })
+                }
+                className="bg-slate-900 border-slate-700 text-slate-200 h-9 sm:h-10 text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs sm:text-sm font-medium text-slate-300">
+                Título do Painel Admin
+              </label>
+              <Input
+                value={formData.branding?.adminTitle || ''}
+                placeholder="Engine Admin"
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    branding: { ...formData.branding, adminTitle: e.target.value },
+                  })
+                }
+                className="bg-slate-900 border-slate-700 text-slate-200 h-9 sm:h-10 text-sm"
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Carta de Amor — full width, acima do grid */}
       <Card className="bg-slate-800 border-slate-700 shadow-none min-w-0">

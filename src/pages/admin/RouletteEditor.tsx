@@ -8,6 +8,7 @@ import { Spinner } from '../../shared/ui/Spinner';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { SideSheet } from '../../shared/ui/SideSheet';
 import { useToast } from '../../shared/ui/ToastProvider';
+import { ConfirmModal } from '../../shared/ui/ConfirmModal';
 import { Plus, Trash2, Dices } from 'lucide-react';
 import { AdminPageHeader } from './AdminPageHeader';
 
@@ -26,6 +27,8 @@ export default function RouletteEditor() {
   const [creating, setCreating] = useState(false);
   const [newWheel, setNewWheel] = useState({ question: '', options: '' });
   const [saving, setSaving] = useState(false);
+  const [wheelToDelete, setWheelToDelete] = useState<Wheel | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadWheels = useCallback(async () => {
     setLoading(true);
@@ -86,15 +89,19 @@ export default function RouletteEditor() {
     setSaving(false);
   };
 
-  const handleDelete = async (wheel: Wheel) => {
-    if (!confirm(`Deletar a roleta "${wheel.question}"?`)) return;
+  const confirmDelete = async () => {
+    if (!wheelToDelete) return;
+    setDeleting(true);
     try {
-      await deleteDoc(doc(db, 'sites', siteId, 'wheels', wheel.id));
-      setWheels((w) => w.filter((x) => x.id !== wheel.id));
-      show('Roleta removida!');
+      await deleteDoc(doc(db, 'sites', siteId, 'wheels', wheelToDelete.id));
+      setWheels((w) => w.filter((x) => x.id !== wheelToDelete.id));
+      show('Roleta removida com sucesso!');
+      setWheelToDelete(null);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
-      show('Erro: ' + msg, 'err');
+      show('Erro ao remover roleta: ' + msg, 'err');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -203,8 +210,10 @@ export default function RouletteEditor() {
                   </div>
                 </div>
                 <button
-                  onClick={() => handleDelete(wheel)}
-                  className="p-2 text-slate-500 hover:text-red-400 transition-colors opacity-50 group-hover:opacity-100 shrink-0"
+                  type="button"
+                  onClick={() => setWheelToDelete(wheel)}
+                  aria-label={`Excluir roleta ${wheel.question}`}
+                  className="p-2 text-slate-500 hover:text-red-400 transition-colors opacity-50 group-hover:opacity-100 shrink-0 cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -213,6 +222,28 @@ export default function RouletteEditor() {
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(wheelToDelete)}
+        onClose={() => setWheelToDelete(null)}
+        onConfirm={confirmDelete}
+        variant="danger"
+        isLoading={deleting}
+        title="Excluir roleta?"
+        message={
+          wheelToDelete ? (
+            <>
+              Tem certeza que deseja excluir a roleta{' '}
+              <strong className="text-white">&ldquo;{wheelToDelete.question}&rdquo;</strong> (
+              {wheelToDelete.options.length}{' '}
+              {wheelToDelete.options.length === 1 ? 'opção' : 'opções'})?
+            </>
+          ) : null
+        }
+        hint="Todas as opções cadastradas nesta roleta serão removidas permanentemente."
+        confirmText="Excluir roleta"
+        cancelText="Cancelar"
+      />
     </div>
   );
 }

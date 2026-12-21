@@ -76,8 +76,45 @@ describe('getRouteAccess — protege a política de controle de acesso a rotas a
     ).toBe('allow');
   });
 
-  it('[COMPORTAMENTO ATUAL — revisar na fase de segurança] retorna "allow" para qualquer admin autenticado quando requireSuperAdmin é false ou omitido', () => {
-    // site_admin em rota padrão
+  it('bloqueia usuário autenticado com role null', () => {
+    expect(
+      getRouteAccess({
+        user: { email: 'sem-role@example.com', role: null },
+        isLoading: false,
+        requireSuperAdmin: false,
+      })
+    ).toBe('unauthorized');
+  });
+
+  it('bloqueia site_admin quando siteId da claim não corresponde ao targetSiteId', () => {
+    expect(
+      getRouteAccess({
+        user: { email: 'cliente-a@example.com', role: 'site_admin', siteId: 'site-a' },
+        isLoading: false,
+        targetSiteId: 'site-b',
+      })
+    ).toBe('unauthorized');
+  });
+
+  it('permite site_admin quando siteId corresponde ao targetSiteId e permite super_admin em qualquer site', () => {
+    expect(
+      getRouteAccess({
+        user: { email: 'cliente-a@example.com', role: 'site_admin', siteId: 'site-a' },
+        isLoading: false,
+        targetSiteId: 'site-a',
+      })
+    ).toBe('allow');
+
+    expect(
+      getRouteAccess({
+        user: { email: 'super@example.com', role: 'super_admin' },
+        isLoading: false,
+        targetSiteId: 'qualquer-site',
+      })
+    ).toBe('allow');
+  });
+
+  it('permite site_admin e super_admin em rota padrão quando targetSiteId não é informado', () => {
     expect(
       getRouteAccess({
         user: { email: 'site@example.com', role: 'site_admin' },
@@ -85,19 +122,9 @@ describe('getRouteAccess — protege a política de controle de acesso a rotas a
       })
     ).toBe('allow');
 
-    // super_admin em rota padrão
     expect(
       getRouteAccess({
         user: { email: 'super@example.com', role: 'super_admin' },
-        isLoading: false,
-        requireSuperAdmin: false,
-      })
-    ).toBe('allow');
-
-    // Usuário autenticado com role null (acesso básico autenticado ao painel)
-    expect(
-      getRouteAccess({
-        user: { email: 'admin@example.com', role: null },
         isLoading: false,
         requireSuperAdmin: false,
       })

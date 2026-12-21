@@ -38,7 +38,7 @@ export function TimeSlide() {
   // Cálculo das horas com fix de fuso horário seguro
   const targetHours = useMemo(() => {
     const startStr = siteConfig?.relationship?.startDate;
-    const startMs = getSafeTime(startStr) ?? getSafeTime('2025-10-27') ?? Date.now();
+    const startMs = getSafeTime(startStr) ?? Date.now();
     const diff = Math.floor((Date.now() - startMs) / (1000 * 60 * 60));
     return isNaN(diff) || diff < 0 ? 0 : diff;
   }, [siteConfig?.relationship?.startDate]);

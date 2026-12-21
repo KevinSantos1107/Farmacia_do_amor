@@ -128,8 +128,8 @@ function formatMemoryTime(s: number | undefined) {
 function SnakeTab() {
   const [data, setData] = useState<{ p1: number | null; p2: number | null } | null>(null);
   const { config } = useSiteConfigStore();
-  const partner1Name = config?.couple?.partner1?.name || 'Kevin';
-  const partner2Name = config?.couple?.partner2?.name || 'Iara';
+  const partner1Name = config?.couple?.partner1?.name || 'Parceiro 1';
+  const partner2Name = config?.couple?.partner2?.name || 'Parceiro 2';
 
   const partner1Avatar = config?.couple?.partner1?.avatar || '👦';
   const partner2Avatar = config?.couple?.partner2?.avatar || '👩';
@@ -173,8 +173,8 @@ function SnakeTab() {
 function WordTab() {
   const [data, setData] = useState<{ p1: WordRecord | null; p2: WordRecord | null } | null>(null);
   const { config } = useSiteConfigStore();
-  const partner1Name = config?.couple?.partner1?.name || 'Kevin';
-  const partner2Name = config?.couple?.partner2?.name || 'Iara';
+  const partner1Name = config?.couple?.partner1?.name || 'Parceiro 1';
+  const partner2Name = config?.couple?.partner2?.name || 'Parceiro 2';
 
   const partner1Avatar = config?.couple?.partner1?.avatar || '👦';
   const partner2Avatar = config?.couple?.partner2?.avatar || '👩';
@@ -303,8 +303,8 @@ function WordTab() {
 function QuizTab() {
   const [data, setData] = useState<{ p1: QuizRecord | null; p2: QuizRecord | null } | null>(null);
   const { config } = useSiteConfigStore();
-  const partner1Name = config?.couple?.partner1?.name || 'Kevin';
-  const partner2Name = config?.couple?.partner2?.name || 'Iara';
+  const partner1Name = config?.couple?.partner1?.name || 'Parceiro 1';
+  const partner2Name = config?.couple?.partner2?.name || 'Parceiro 2';
 
   const partner1Avatar = config?.couple?.partner1?.avatar || '👦';
   const partner2Avatar = config?.couple?.partner2?.avatar || '👩';
@@ -368,8 +368,8 @@ function QuizTab() {
 function MemoryTab() {
   const [data, setData] = useState<{ p1: MemoryRecord | null; p2: MemoryRecord | null } | null>(null);
   const { config } = useSiteConfigStore();
-  const partner1Name = config?.couple?.partner1?.name || 'Kevin';
-  const partner2Name = config?.couple?.partner2?.name || 'Iara';
+  const partner1Name = config?.couple?.partner1?.name || 'Parceiro 1';
+  const partner2Name = config?.couple?.partner2?.name || 'Parceiro 2';
 
   const partner1Avatar = config?.couple?.partner1?.avatar || '👦';
   const partner2Avatar = config?.couple?.partner2?.avatar || '👩';

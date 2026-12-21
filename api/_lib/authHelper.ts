@@ -21,7 +21,11 @@ export async function verifyAuthToken(authHeaderOrToken: string | undefined): Pr
 
   if (!token) return null;
 
-  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || 'kevin-iara-site';
+  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID;
+  if (!projectId) {
+    console.error('[authHelper] FIREBASE_PROJECT_ID não definido nas variáveis de ambiente.');
+    return null;
+  }
 
   try {
     const verified = await jwtVerify(token, JWKS, {

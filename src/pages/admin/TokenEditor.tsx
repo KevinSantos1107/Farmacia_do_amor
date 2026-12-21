@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../../shared/ui/Card';
 import { Button } from '../../shared/ui/Button';
 import { Input } from '../../shared/ui/Input';
 import { useToast } from '../../shared/ui/ToastProvider';
+import { ConfirmModal } from '../../shared/ui/ConfirmModal';
 import { Trash2, Copy, Plus, RefreshCw, ExternalLink } from 'lucide-react';
 
 import { useSiteConfigStore } from '../../store/siteConfigStore';
@@ -30,12 +31,15 @@ interface PlayerToken {
 export default function TokenEditor() {
   const { user } = useAuth();
   const { config } = useSiteConfigStore();
-  const partner1Name = config?.couple?.partner1?.name || 'Kevin';
-  const partner2Name = config?.couple?.partner2?.name || 'Iara';
+  const partner1Name = config?.couple?.partner1?.name || 'Parceiro 1';
+  const partner2Name = config?.couple?.partner2?.name || 'Parceiro 2';
 
   const [tokens, setTokens] = useState<PlayerToken[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [tokenToRevoke, setTokenToRevoke] = useState<PlayerToken | null>(null);
+  const [isRevoking, setIsRevoking] = useState(false);
+  const [tokenToOpen, setTokenToOpen] = useState<PlayerToken | null>(null);
   const { p1Id, p2Id } = getPlayerIds(config);
   const [newPlayer, setNewPlayer] = useState<string>(p2Id);
   const [newLabel, setNewLabel] = useState('');
@@ -95,7 +99,7 @@ export default function TokenEditor() {
       const token = generateTokenString();
       await setDoc(siteDoc('player_tokens', token), {
         player: newPlayer,
-        label: newLabel || `Acesso de ${newPlayer === p2Id || newPlayer === 'iara' ? partner2Name : partner1Name}`,
+        label: newLabel || `Acesso de ${newPlayer === p2Id ? partner2Name : partner1Name}`,
         createdAt: serverTimestamp(),
       });
       show('Link mágico criado com sucesso!');
@@ -110,24 +114,26 @@ export default function TokenEditor() {
     }
   };
 
-  const handleDelete = async (tokenId: string) => {
-    if (
-      !window.confirm(
-        'Tem certeza? O link deixará de funcionar imediatamente.'
-      )
-    )
-      return;
+  const confirmRevokeToken = async () => {
+    if (!tokenToRevoke) return;
+    setIsRevoking(true);
     try {
       await ensureFreshToken();
-      await deleteDoc(siteDoc('player_tokens', tokenId));
-      show('Token removido com sucesso!');
-      setTokens(prev => prev.filter(t => t.id !== tokenId));
+      await deleteDoc(siteDoc('player_tokens', tokenToRevoke.id));
+      show('Link de acesso revogado com sucesso!');
+      setTokens(prev => prev.filter(t => t.id !== tokenToRevoke.id));
+      setTokenToRevoke(null);
     } catch (e: unknown) {
       console.error(e);
       const msg = e instanceof Error ? e.message : String(e);
-      show('Erro ao remover token: ' + msg, 'err');
+      show('Erro ao revogar link: ' + msg, 'err');
+    } finally {
+      setIsRevoking(false);
     }
   };
+
+  const getTokenOwnerName = (player: string) =>
+    player === p2Id ? partner2Name : player === p1Id ? partner1Name : player;
 
   const copyLink = async (tokenId: string) => {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
@@ -256,25 +262,17 @@ export default function TokenEditor() {
                     </Button>
                     <button
                       type="button"
-                      onClick={() => {
-                        const confirmed = window.confirm(
-                          'Abrir este link nesta mesma janela vai substituir sua sessão de jogador atual neste navegador.\n\n' +
-                          'Para testar o outro jogador sem interferir na sua sessão, use "Copiar Link" e abra em uma aba anônima.\n\n' +
-                          'Deseja abrir o link mesmo assim?'
-                        );
-                        if (confirmed) {
-                          window.open(`/?token=${token.id}`, '_blank', 'noopener,noreferrer');
-                        }
-                      }}
+                      onClick={() => setTokenToOpen(token)}
                       className="flex items-center justify-center w-9 h-9 rounded-md border border-slate-700 text-slate-400 hover:text-indigo-400 hover:bg-slate-800 transition-colors cursor-pointer"
                       title="Testar link (recomendado usar em aba anônima)"
                     >
                       <ExternalLink className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => handleDelete(token.id)}
-                      className="flex items-center justify-center w-9 h-9 rounded-md text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors"
-                      title="Excluir link"
+                      type="button"
+                      onClick={() => setTokenToRevoke(token)}
+                      className="flex items-center justify-center w-9 h-9 rounded-md text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors cursor-pointer"
+                      title="Revogar link"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -285,6 +283,66 @@ export default function TokenEditor() {
           )}
         </CardContent>
       </Card>
+
+      {/* Modal #1: Aviso personalizado ao abrir link mágico diretamente */}
+      <ConfirmModal
+        isOpen={Boolean(tokenToOpen)}
+        onClose={() => setTokenToOpen(null)}
+        onConfirm={() => {
+          if (tokenToOpen) {
+            window.open(`/?token=${tokenToOpen.id}`, '_blank', 'noopener,noreferrer');
+          }
+          setTokenToOpen(null);
+        }}
+        variant="warning"
+        icon={<ExternalLink className="w-5 h-5" />}
+        title="Abrir link mágico neste navegador?"
+        message={
+          tokenToOpen ? (
+            <>
+              Você está prestes a abrir o link de{' '}
+              <strong className="text-white">{getTokenOwnerName(tokenToOpen.player)}</strong>
+              {tokenToOpen.label ? ` (${tokenToOpen.label})` : ''} diretamente.
+            </>
+          ) : null
+        }
+        hint="Abrir aqui vai substituir sua sessão de jogador atual neste navegador. Para testar o outro perfil sem interferir, copie o link e abra em uma aba anônima."
+        secondaryAction={{
+          label: 'Copiar link',
+          icon: <Copy className="w-3.5 h-3.5" />,
+          onClick: async () => {
+            if (!tokenToOpen) return;
+            await copyLink(tokenToOpen.id);
+            setTokenToOpen(null);
+          },
+        }}
+        confirmText="Abrir mesmo assim"
+        cancelText="Cancelar"
+      />
+
+      {/* Modal #2: Confirmação personalizada ao revogar link de acesso */}
+      <ConfirmModal
+        isOpen={Boolean(tokenToRevoke)}
+        onClose={() => setTokenToRevoke(null)}
+        onConfirm={confirmRevokeToken}
+        variant="danger"
+        isLoading={isRevoking}
+        title="Revogar link de acesso?"
+        message={
+          tokenToRevoke ? (
+            <>
+              O link{' '}
+              <strong className="text-white">
+                {tokenToRevoke.label || 'Sem descrição'}
+              </strong>{' '}
+              ({getTokenOwnerName(tokenToRevoke.player)}) deixará de funcionar imediatamente.
+            </>
+          ) : null
+        }
+        hint="Qualquer aparelho conectado através deste link será desconectado na hora. Essa ação não pode ser desfeita."
+        confirmText="Revogar link"
+        cancelText="Manter link"
+      />
     </div>
   );
 }

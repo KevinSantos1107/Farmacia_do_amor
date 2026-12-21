@@ -15,6 +15,7 @@ import { Spinner } from '../../shared/ui/Spinner';
 import { EmptyState } from '../../shared/ui/EmptyState';
 import { SideSheet } from '../../shared/ui/SideSheet';
 import { useToast } from '../../shared/ui/ToastProvider';
+import { ConfirmModal } from '../../shared/ui/ConfirmModal';
 import { cn } from '../../shared/utils/cn';
 import { Plus, Trash2, Edit2, X, Upload, CheckCircle, Calendar } from 'lucide-react';
 import { AdminPageHeader } from './AdminPageHeader';
@@ -50,6 +51,8 @@ export default function TimelineEditor() {
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [eventToDelete, setEventToDelete] = useState<TimelineEvent | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -174,21 +177,25 @@ export default function TimelineEditor() {
     setSaving(false);
   };
 
-  const handleDelete = async (event: TimelineEvent) => {
-    if (!confirm(`Deletar o evento "${event.title}"?`)) return;
+  const confirmDelete = async () => {
+    if (!eventToDelete) return;
+    setDeleting(true);
     try {
-      if (event.publicId) {
+      if (eventToDelete.publicId) {
         await addDoc(siteCollection('cloudinary_deletions_queue', siteId), {
-          publicId: event.publicId,
+          publicId: eventToDelete.publicId,
           createdAt: serverTimestamp(),
         });
       }
-      await deleteDoc(siteDoc('timeline', event.id, siteId));
-      setEvents((evts) => evts.filter((e) => e.id !== event.id));
-      show('Evento deletado!');
+      await deleteDoc(siteDoc('timeline', eventToDelete.id, siteId));
+      setEvents((evts) => evts.filter((e) => e.id !== eventToDelete.id));
+      show('Evento removido da Linha do Tempo!');
+      setEventToDelete(null);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
-      show('Erro: ' + msg, 'err');
+      show('Erro ao remover evento: ' + msg, 'err');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -413,8 +420,10 @@ export default function TimelineEditor() {
                   <Edit2 className="w-4 h-4" />
                 </button>
                 <button
-                  onClick={() => handleDelete(event)}
-                  className="p-2 text-slate-400 hover:text-red-400 rounded-lg hover:bg-slate-700 transition-colors"
+                  type="button"
+                  onClick={() => setEventToDelete(event)}
+                  aria-label={`Excluir evento ${event.title}`}
+                  className="p-2 text-slate-400 hover:text-red-400 rounded-lg hover:bg-slate-700 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -423,6 +432,30 @@ export default function TimelineEditor() {
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(eventToDelete)}
+        onClose={() => setEventToDelete(null)}
+        onConfirm={confirmDelete}
+        variant="danger"
+        isLoading={deleting}
+        title="Excluir momento da história?"
+        message={
+          eventToDelete ? (
+            <>
+              O evento <strong className="text-white">&ldquo;{eventToDelete.title}&rdquo;</strong>{' '}
+              será removido da Linha do Tempo.
+            </>
+          ) : null
+        }
+        hint={
+          eventToDelete?.publicId
+            ? 'A foto vinculada a este evento também será colocada na fila de exclusão. Essa ação não pode ser desfeita.'
+            : 'Essa ação não pode ser desfeita.'
+        }
+        confirmText="Excluir evento"
+        cancelText="Cancelar"
+      />
     </div>
   );
 }

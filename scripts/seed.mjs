@@ -1,19 +1,20 @@
 /**
- * SCRIPT DE SETUP INICIAL — Romantic Engine
- * 
- * Executa UMA VEZ para:
- * 1. Criar o documento sites/meu-site no Firestore
- * 2. Criar o usuário Super Admin no Firebase Auth
- * 3. Definir Custom Claims (role: super_admin)
- * 
+ * SCRIPT DE SETUP INICIAL — Romantic Engine (Pronto para Venda / Automação)
+ *
+ * Executa UMA VEZ para cada novo site/cliente:
+ * 1. Criar o documento sites/<site-id> no Firestore (com perfil customizado ou padrão neutro)
+ * 2. Criar (ou atualizar) o usuário Admin no Firebase Auth
+ * 3. Definir Custom Claims (role: super_admin ou site_admin)
+ *
  * Pré-requisitos:
- * - Node.js instalado
- * - Arquivo serviceAccountKey.json na pasta scripts/ (baixado do Firebase Console)
- * 
- * Como baixar a serviceAccountKey:
- * Firebase Console → Configurações do Projeto → Contas de Serviço → Gerar nova chave privada
- * 
- * Uso: node scripts/seed.mjs
+ * - Node.js >= 22
+ * - Arquivo serviceAccountKey.json na pasta scripts/
+ *
+ * Uso simples:
+ *   node scripts/seed.mjs <admin-email> <admin-password>
+ *
+ * Uso com perfil JSON (recomendado para automação de onboarding):
+ *   node scripts/seed.mjs <admin-email> <admin-password> --profile ./perfil-cliente.json --role site_admin
  */
 
 import { initializeApp, cert } from 'firebase-admin/app';
@@ -21,29 +22,56 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
+import { dirname, join, resolve } from 'path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+function getArgValue(flag) {
+  const idx = process.argv.indexOf(flag);
+  if (idx !== -1 && idx + 1 < process.argv.length) {
+    return process.argv[idx + 1];
+  }
+  return undefined;
+}
+
 // ─── CONFIGURAÇÃO ───────────────────────────────────────────────────────────
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || process.argv[2];
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || process.argv[3];
-const SITE_ID = process.env.VITE_SITE_ID || 'meu-site';
+const positionalArgs = process.argv.slice(2).filter((a, i, arr) => {
+  if (a.startsWith('--')) return false;
+  if (i > 0 && arr[i - 1].startsWith('--')) return false;
+  return true;
+});
+
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || positionalArgs[0];
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || positionalArgs[1];
+const PROFILE_PATH = getArgValue('--profile') || process.env.SITE_PROFILE_PATH;
+const ADMIN_ROLE = getArgValue('--role') || process.env.ADMIN_ROLE || 'super_admin';
+const NO_OVERWRITE_SITE = process.argv.includes('--no-overwrite-site');
 
 if (!ADMIN_EMAIL || !ADMIN_PASSWORD) {
   console.error('❌ ERRO: ADMIN_EMAIL e ADMIN_PASSWORD são obrigatórios.');
-  console.error('   Uso: node scripts/seed.mjs <admin-email> <admin-password>');
-  console.error('   Ou defina as variáveis de ambiente: ADMIN_EMAIL e ADMIN_PASSWORD');
+  console.error('   Uso: node scripts/seed.mjs <admin-email> <admin-password> [--profile perfil.json] [--role site_admin|super_admin]');
   process.exit(1);
 }
-// ────────────────────────────────────────────────────────────────────────────
+
+let profileData = {};
+if (PROFILE_PATH) {
+  try {
+    profileData = JSON.parse(readFileSync(resolve(PROFILE_PATH), 'utf8'));
+    console.log(`📄 Perfil carregado de: ${PROFILE_PATH}`);
+  } catch (err) {
+    console.error(`❌ ERRO ao ler arquivo de perfil (${PROFILE_PATH}):`, err.message);
+    process.exit(1);
+  }
+}
+
+const SITE_ID = profileData.id || process.env.VITE_SITE_ID || 'novo-site';
 
 let serviceAccount;
 try {
   serviceAccount = JSON.parse(readFileSync(join(__dirname, 'serviceAccountKey.json'), 'utf8'));
 } catch {
   console.error('❌ ERRO: Arquivo serviceAccountKey.json não encontrado em scripts/');
-  console.error('   Baixe em: Firebase Console → Configurações → Contas de Serviço → Gerar nova chave');
+  console.error('   Baixe em: Firebase Console → Configurações do Projeto → Contas de Serviço → Gerar nova chave');
   process.exit(1);
 }
 
@@ -52,90 +80,141 @@ initializeApp({ credential: cert(serviceAccount) });
 const db = getFirestore();
 const authAdmin = getAuth();
 
-// ─── Dados iniciais do site ──────────────────────────────────────────────────
+// ─── Dados iniciais do site (neutros + override do perfil) ──────────────────
+const defaultFeatures = {
+  enableTimeline: true,
+  enableGames: true,
+  enableMusic: true,
+  enableAlbum: true,
+  enableLetter: true,
+  enableCountdown: true,
+  enableAcrostic: true,
+  enableLoveMessages: true,
+  enableMilestones: true,
+  enableStarMap: true,
+  enableRetrospective: true,
+  enableDevotional: true,
+  enableRoulette: true,
+  enableQuiz: true,
+  enableWordGame: true,
+  enableWordDuel: true,
+  enableMemoryGame: true,
+  enableSnake: true,
+  enableSync: true,
+  enableUltimateTicTacToe: true,
+  enableThemes: true,
+  enablePrivateAccess: true,
+  enableAiFeatures: true,
+};
+
 const initialSiteConfig = {
   id: SITE_ID,
   couple: {
-    partner1: { name: 'Parceiro 1' },
-    partner2: { name: 'Parceiro 2' },
+    partner1: {
+      name: profileData.couple?.partner1?.name || 'Parceiro 1',
+      playerId: profileData.couple?.partner1?.playerId || 'partner1',
+      birthDate: profileData.couple?.partner1?.birthDate || '',
+      gender: profileData.couple?.partner1?.gender || 'M',
+      avatar: profileData.couple?.partner1?.avatar || '/avatars/avatar_1.webp',
+    },
+    partner2: {
+      name: profileData.couple?.partner2?.name || 'Parceiro 2',
+      playerId: profileData.couple?.partner2?.playerId || 'partner2',
+      birthDate: profileData.couple?.partner2?.birthDate || '',
+      gender: profileData.couple?.partner2?.gender || 'F',
+      avatar: profileData.couple?.partner2?.avatar || '/avatars/avatar_2.webp',
+    },
   },
   relationship: {
-    startDate: '2025-10-27',
+    startDate: profileData.relationship?.startDate || new Date().toISOString().slice(0, 10),
   },
   theme: {
     colors: {
-      bg: '#0f172a',
-      primary: '#e11d48',
-      secondary: '#f43f5e',
-      accent: '#fb7185',
-      text: '#f8fafc',
-      textSecondary: '#94a3b8',
-      cardBg: '#1e293b',
-      cardBorder: '#334155',
+      bg: '#07050f',
+      primary: '#9d4edd',
+      secondary: '#e0aaff',
+      accent: '#c77dff',
+      text: '#ffffff',
+      textSecondary: '#a1a1aa',
+      cardBg: 'rgba(15, 10, 30, 0.4)',
+      cardBorder: 'rgba(157, 78, 221, 0.4)',
+      ...(profileData.theme?.colors || {}),
     },
   },
   features: {
-    enableTimeline: true,
-    enableMap: true,
-    enableGames: true,
-    enableMusic: true,
-    enableAlbum: true,
+    ...defaultFeatures,
+    ...(profileData.features || {}),
   },
+  ...(profileData.coverImageUrl ? { coverImageUrl: profileData.coverImageUrl } : {}),
+  ...(profileData.heroSubtitle ? { heroSubtitle: profileData.heroSubtitle } : {}),
+  ...(profileData.loveMessages ? { loveMessages: profileData.loveMessages } : {}),
+  ...(profileData.loveMessagesTitle ? { loveMessagesTitle: profileData.loveMessagesTitle } : {}),
+  ...(profileData.letter ? { letter: profileData.letter } : {}),
+  ...(profileData.acrostic ? { acrostic: profileData.acrostic } : {}),
+  ...(profileData.branding ? { branding: profileData.branding } : {}),
   _meta: {
     createdAt: new Date().toISOString(),
-    version: '2.0',
+    version: '3.0',
   },
 };
 
 async function run() {
-  console.log('\n🚀 Romantic Engine — Script de Setup Inicial\n');
+  console.log(`\n🚀 Iniciando setup do site "${SITE_ID}"...`);
 
-  // 1. Criar documento no Firestore
-  console.log(`📄 Criando documento Firestore: sites/${SITE_ID}...`);
-  await db.collection('sites').doc(SITE_ID).set(initialSiteConfig, { merge: true });
-  console.log('   ✅ Documento criado com sucesso.\n');
+  if (!NO_OVERWRITE_SITE) {
+    await db.collection('sites').doc(SITE_ID).set(initialSiteConfig, { merge: true });
+    console.log(`✅ Documento sites/${SITE_ID} salvo no Firestore.`);
+  } else {
+    console.log(`ℹ️  --no-overwrite-site ativo: mantendo documento sites/${SITE_ID} intacto.`);
+  }
 
-  // 2. Criar usuário Super Admin
-  console.log(`👤 Criando usuário Super Admin: ${ADMIN_EMAIL}...`);
-  let user;
+  let userRecord;
   let isNewUser = false;
   try {
-    user = await authAdmin.createUser({
-      email: ADMIN_EMAIL,
-      password: ADMIN_PASSWORD,
-      displayName: 'Super Admin',
-    });
-    isNewUser = true;
-    console.log(`   ✅ Usuário criado: ${user.uid}\n`);
+    userRecord = await authAdmin.getUserByEmail(ADMIN_EMAIL);
+    console.log(`ℹ️  Usuário já existe (${userRecord.uid}), atualizando senha e claims...`);
+    await authAdmin.updateUser(userRecord.uid, { password: ADMIN_PASSWORD });
   } catch (err) {
-    if (err.code === 'auth/email-already-exists') {
-      user = await authAdmin.getUserByEmail(ADMIN_EMAIL);
-      console.log(`   ⚠️  Usuário já existe: ${user.uid}. Atualizando claims...\n`);
+    if (err.code === 'auth/user-not-found') {
+      isNewUser = true;
+      userRecord = await authAdmin.createUser({
+        email: ADMIN_EMAIL,
+        password: ADMIN_PASSWORD,
+        emailVerified: true,
+      });
+      console.log(`✅ Usuário admin criado (${userRecord.uid}).`);
     } else {
       throw err;
     }
   }
 
-  // 3. Definir Custom Claims
-  if (isNewUser) {
-    console.log(`🔑 Definindo Custom Claims para novo usuário (role: super_admin, siteId: ${SITE_ID})...`);
-    await authAdmin.setCustomUserClaims(user.uid, { role: 'super_admin', siteId: SITE_ID });
-  } else {
-    console.log('🔑 Atualizando claims de usuário existente (role: super_admin)...');
-    await authAdmin.setCustomUserClaims(user.uid, { role: 'super_admin' });
-  }
-  console.log('   ✅ Claims definidas.\n');
+  const claims =
+    ADMIN_ROLE === 'site_admin'
+      ? { role: 'site_admin', siteId: SITE_ID }
+      : { role: 'super_admin' };
 
-  console.log('═══════════════════════════════════════════════════');
-  console.log('✅ Setup concluído com sucesso!\n');
-  console.log('   Acesse: http://localhost:5173/admin/login');
-  console.log(`   E-mail: ${ADMIN_EMAIL}`);
-  console.log('   Senha:  [definida via argumento/ambiente]');
-  console.log('\n⚠️  IMPORTANTE: Troque a senha após o primeiro login!');
-  console.log('═══════════════════════════════════════════════════\n');
+  await authAdmin.setCustomUserClaims(userRecord.uid, claims);
+  console.log(`✅ Claims atribuídas:`, claims);
+
+  // Registro privado do administrador (nunca no documento público sites/{siteId})
+  await db.collection('admin_users').doc(userRecord.uid).set(
+    {
+      uid: userRecord.uid,
+      email: ADMIN_EMAIL.trim().toLowerCase(),
+      role: claims.role,
+      siteId: claims.siteId || null,
+      emailVerified: Boolean(userRecord.emailVerified || isNewUser),
+      disabled: false,
+      updatedAt: new Date().toISOString(),
+      ...(isNewUser ? { createdAt: new Date().toISOString() } : {}),
+    },
+    { merge: true }
+  );
+  console.log(`✅ Registro privado salvo em admin_users/${userRecord.uid}.`);
+  console.log(`\n🎉 Setup concluído! Acesse /admin/login com ${ADMIN_EMAIL}.\n`);
 }
 
 run().catch((err) => {
-  console.error('\n❌ Erro durante o setup:', err.message);
+  console.error('❌ Falha no setup:', err);
   process.exit(1);
 });

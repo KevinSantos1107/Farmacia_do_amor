@@ -1,5 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
+import { useSiteConfigStore } from '../../store/siteConfigStore';
+import { DEFAULT_SITE_ID } from '../../config/defaults';
 import { Spinner } from '../../shared/ui/Spinner';
 import { getRouteAccess } from './routeAccess';
 
@@ -11,9 +13,11 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ children, requireSuperAdmin = false }: ProtectedRouteProps) {
   const { user, isLoading } = useAuth();
+  const configSiteId = useSiteConfigStore((s) => s.config?.id);
   const location = useLocation();
+  const targetSiteId = import.meta.env.VITE_SITE_ID || configSiteId || DEFAULT_SITE_ID;
 
-  const access = getRouteAccess({ user, isLoading, requireSuperAdmin });
+  const access = getRouteAccess({ user, isLoading, requireSuperAdmin, targetSiteId });
 
   if (access === 'loading') {
     return (

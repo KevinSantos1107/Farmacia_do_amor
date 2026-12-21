@@ -8,8 +8,9 @@ import { useSiteConfigStore } from '../../store/siteConfigStore';
 import { getWelcomeMessage } from './welcomeMessage';
 import { getPlayerIds } from './playerIds';
 import { ensurePlayerLink, markPlayerLinkSynced, resetPlayerLinkSyncCache } from './playerLinkSync';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import { getTopToastOffset } from '../../shared/utils/safeArea';
+import { ToastBanner, ToastMotion } from '../../shared/ui/Toast';
 
 
 export function PlayerAuthInit() {
@@ -265,49 +266,18 @@ export function PlayerAuthInit() {
   return (
     <AnimatePresence>
       {welcomeMsg && (
-        <motion.div
-          key={welcomeMsg}
-          initial={{ opacity: 0, y: -50, scale: 0.9 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -20, scale: 0.95 }}
-          transition={{ type: 'spring', damping: 22, stiffness: 320 }}
+        <ToastMotion
+          motionKey={welcomeMsg}
+          from="top"
           style={{ top: topOffset }}
           className="fixed left-1/2 -translate-x-1/2 z-[9999] pointer-events-none w-max max-w-[90vw]"
         >
-          <div
-            className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-2xl border ${
-              isCelebration
-                ? 'bg-gradient-to-r from-pink-900/80 to-purple-900/80 border-pink-500/40 shadow-[0_0_40px_rgba(236,72,153,0.35)]'
-                : 'bg-white/10 border-white/20 shadow-[0_0_30px_rgba(236,72,153,0.2)]'
-            } backdrop-blur-xl`}
-          >
-            {isCelebration && (
-              <motion.span
-                animate={{ rotate: [0, -15, 15, -10, 10, 0] }}
-                transition={{ duration: 0.7, repeat: Infinity, repeatDelay: 2 }}
-                className="text-xl flex-shrink-0"
-              >
-                🎉
-              </motion.span>
-            )}
-            <span
-              className={`font-medium tracking-wide font-sans text-sm md:text-base ${
-                isCelebration ? 'text-pink-100' : 'text-white'
-              }`}
-            >
-              {welcomeMsg}
-            </span>
-          </div>
-
-          {/* Celebration glow ring */}
-          {isCelebration && (
-            <motion.div
-              className="absolute inset-0 rounded-2xl pointer-events-none"
-              animate={{ boxShadow: ['0 0 0px rgba(236,72,153,0)', '0 0 25px rgba(236,72,153,0.5)', '0 0 0px rgba(236,72,153,0)'] }}
-              transition={{ duration: 1.5, repeat: Infinity }}
-            />
-          )}
-        </motion.div>
+          <ToastBanner
+            variant={isCelebration ? 'celebration' : 'info'}
+            message={welcomeMsg}
+            icon={isCelebration ? <span className="text-sm leading-none">🎉</span> : undefined}
+          />
+        </ToastMotion>
       )}
     </AnimatePresence>
   );

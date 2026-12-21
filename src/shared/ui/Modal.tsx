@@ -46,9 +46,9 @@ export const Modal = ({ isOpen, onClose, title, children, className }: ModalProp
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-4 overscroll-contain">
+    <div className="fixed inset-0 z-[100001] flex items-center justify-center p-4 overscroll-contain">
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/75 backdrop-blur-sm"
         onClick={handleDismiss}
         aria-hidden="true"
       />
@@ -58,15 +58,16 @@ export const Modal = ({ isOpen, onClose, title, children, className }: ModalProp
         aria-modal="true"
         aria-labelledby={title ? 'modal-title' : undefined}
         className={cn(
-          'relative z-50 w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-xl bg-slate-900 p-4 shadow-2xl ring-1 ring-slate-700/80 animate-in fade-in zoom-in-95 duration-200 overscroll-contain',
+          'relative z-10 w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl bg-[#0f0c1d]/95 backdrop-blur-xl p-5 shadow-[0_20px_60px_rgba(0,0,0,0.75)] border border-white/10 ring-1 ring-white/5 focus:outline-none animate-in fade-in zoom-in-95 duration-200 overscroll-contain',
           className
         )}
       >
-        <div className="flex items-start justify-between mb-3 gap-2">
+        <div className="flex items-start justify-between mb-4 gap-3">
           {title && <h2 id="modal-title" className="text-base font-semibold text-white leading-snug">{title}</h2>}
           <button
+            type="button"
             onClick={handleDismiss}
-            className="shrink-0 rounded-full p-1 hover:bg-slate-800 text-slate-500 hover:text-white transition-colors cursor-pointer"
+            className="shrink-0 rounded-lg p-1.5 text-white/45 hover:text-white hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-primary,#9d4edd)]/60 transition-colors cursor-pointer"
             aria-label="Fechar"
             title="Fechar"
           >

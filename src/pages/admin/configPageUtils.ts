@@ -26,6 +26,10 @@ export function mergeStoreConfigIntoForm(
       relationship: newConfig.relationship,
       features: newConfig.features,
       theme: newConfig.theme,
+      coverImageUrl: currentForm.coverImageUrl ?? newConfig.coverImageUrl,
+      heroSubtitle: currentForm.heroSubtitle ?? newConfig.heroSubtitle,
+      branding: currentForm.branding ?? newConfig.branding,
+      loveMessagesTitle: currentForm.loveMessagesTitle ?? newConfig.loveMessagesTitle,
       loveMessages: currentForm.loveMessages ?? serverLoveMessages,
       acrostic: currentForm.acrostic ?? serverAcrostic,
       letter: currentForm.letter ?? serverLetter,
@@ -96,11 +100,31 @@ export function mergeStoreConfigIntoForm(
     ? currentForm.letter
     : serverLetter;
 
+  const coverImageUrl = (currentForm.coverImageUrl !== undefined && currentForm.coverImageUrl !== prevConfig.coverImageUrl)
+    ? currentForm.coverImageUrl
+    : newConfig.coverImageUrl;
+
+  const heroSubtitle = (currentForm.heroSubtitle !== undefined && currentForm.heroSubtitle !== prevConfig.heroSubtitle)
+    ? currentForm.heroSubtitle
+    : newConfig.heroSubtitle;
+
+  const loveMessagesTitle = (currentForm.loveMessagesTitle !== undefined && currentForm.loveMessagesTitle !== prevConfig.loveMessagesTitle)
+    ? currentForm.loveMessagesTitle
+    : newConfig.loveMessagesTitle;
+
+  const branding = (currentForm.branding !== undefined && JSON.stringify(currentForm.branding) !== JSON.stringify(prevConfig.branding))
+    ? currentForm.branding
+    : newConfig.branding;
+
   return {
     couple: { partner1, partner2 },
     relationship,
     features,
     theme: newConfig.theme,
+    coverImageUrl,
+    heroSubtitle,
+    loveMessagesTitle,
+    branding,
     loveMessages,
     acrostic,
     letter,
@@ -190,6 +214,20 @@ export function getChangedConfigFields(
   // Letter
   if (form.letter !== undefined && JSON.stringify(form.letter) !== JSON.stringify(current.letter)) {
     updates['letter'] = form.letter;
+  }
+
+  // White-label / Personalização
+  if (form.coverImageUrl !== undefined && form.coverImageUrl !== current.coverImageUrl) {
+    updates['coverImageUrl'] = form.coverImageUrl;
+  }
+  if (form.heroSubtitle !== undefined && form.heroSubtitle !== current.heroSubtitle) {
+    updates['heroSubtitle'] = form.heroSubtitle;
+  }
+  if (form.loveMessagesTitle !== undefined && form.loveMessagesTitle !== current.loveMessagesTitle) {
+    updates['loveMessagesTitle'] = form.loveMessagesTitle;
+  }
+  if (form.branding !== undefined && JSON.stringify(form.branding) !== JSON.stringify(current.branding)) {
+    updates['branding'] = form.branding;
   }
 
   return updates;

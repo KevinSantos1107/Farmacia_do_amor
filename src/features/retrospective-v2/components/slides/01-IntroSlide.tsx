@@ -26,7 +26,7 @@ export function IntroSlide({ onStart, isReady }: { onStart: () => void; isReady:
 
   const { days, startDate } = useMemo(() => {
     const startStr = config?.relationship?.startDate;
-    const start = startStr ? parseLocalDate(startStr) : parseLocalDate('2025-10-27');
+    const start = startStr ? parseLocalDate(startStr) : new Date();
     const d = Math.floor((Date.now() - start.getTime()) / 86400000);
     const formatted = start.toLocaleDateString('pt-BR', {
       day: '2-digit',

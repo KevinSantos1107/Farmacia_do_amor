@@ -17,7 +17,7 @@ export function useStarMapConfig() {
         if (import.meta.env.VITE_USE_MOCK_DATA === 'true') {
           setTimeout(() => {
             setMapConfig({
-              specialDate: config?.relationship.startDate || '2025-10-27',
+              specialDate: config?.relationship.startDate || '',
               time: '19:42',
               customLocation: { lat: -23.5505, lng: -46.6333, name: 'São Paulo, Brasil' },
               romanticQuote: 'De todas as possibilidades do universo, nossas trajetórias se cruzaram aqui.',

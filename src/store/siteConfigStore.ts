@@ -3,6 +3,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../services/firebase/config';
 import type { SiteConfig } from '../config/siteConfig.schema';
 import { meuSiteConfig } from '../config/sites/meu-site';
+import { normalizeFeatures } from '../config/modules';
 import { applySiteMetadata, getCoupleDisplayName } from '../shared/utils/siteMetadata';
 
 export type ConfigSource = 'server' | 'cache' | 'mock' | null;
@@ -111,16 +112,24 @@ export function validateAndNormalizeSiteConfig(
       },
       font: candidate.theme?.font || fallback.theme.font,
     },
-    features: {
-      enableTimeline: candidate.features?.enableTimeline ?? fallback.features.enableTimeline,
-      enableGames: candidate.features?.enableGames ?? fallback.features.enableGames,
-      enableMusic: candidate.features?.enableMusic ?? fallback.features.enableMusic,
-      enableAlbum: candidate.features?.enableAlbum ?? fallback.features.enableAlbum,
-    },
+    features: normalizeFeatures(candidate.features, fallback.features),
+    coverImageUrl:
+      typeof candidate.coverImageUrl === 'string' && candidate.coverImageUrl.trim()
+        ? candidate.coverImageUrl.trim()
+        : fallback.coverImageUrl,
+    _coverImagePublicId:
+      typeof candidate._coverImagePublicId === 'string'
+        ? candidate._coverImagePublicId
+        : fallback._coverImagePublicId,
+    heroSubtitle:
+      typeof candidate.heroSubtitle === 'string'
+        ? candidate.heroSubtitle
+        : fallback.heroSubtitle,
     loveMessages: Array.isArray(candidate.loveMessages) ? candidate.loveMessages : fallback.loveMessages,
     loveMessagesTitle: typeof candidate.loveMessagesTitle === 'string' ? candidate.loveMessagesTitle : fallback.loveMessagesTitle,
     letter: candidate.letter && Array.isArray(candidate.letter.paragraphs) ? candidate.letter : fallback.letter,
     acrostic: Array.isArray(candidate.acrostic) ? candidate.acrostic : fallback.acrostic,
+    branding: candidate.branding && typeof candidate.branding === 'object' ? candidate.branding : fallback.branding,
   };
 }
 

@@ -150,6 +150,13 @@ service cloud.firestore {
       );
     }
 
+    // ─── REGISTRO PRIVADO DE ADMINISTRADORES (E-MAILS ISOLADOS) ───────
+    // Nunca armazene e-mail de comprador dentro do doc público sites/{siteId}.
+    match /admin_users/{uid} {
+      allow get: if (isAuthenticated() && request.auth.uid == uid) || isSuperAdmin();
+      allow list, write: if isSuperAdmin();
+    }
+
     // ─── COLEÇÕES DE INTERAÇÃO DO CASAL / JOGADORES (RAIZ) ───────────
 
     // 1. Tokens de acesso dos jogadores

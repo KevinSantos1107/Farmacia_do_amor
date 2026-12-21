@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
 import { Lock, Sparkles, CheckCircle2 } from 'lucide-react';
+import { ToastBanner, ToastMotion } from '../../../shared/ui/Toast';
 import { WordKeyboard } from '../word/WordKeyboard';
 import { WordGameStyles } from '../word/WordGameStyles';
 import { normalizeWord } from '../word/wordLogic';
@@ -203,15 +204,13 @@ export function WordDuelSetup({
         </div>
 
         {/* Mensagens de Feedback */}
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mt-3 px-4 py-1.5 bg-rose-500 text-white text-xs sm:text-sm font-medium rounded-full shadow-lg"
-          >
-            {toast}
-          </motion.div>
-        )}
+        <AnimatePresence>
+          {toast && (
+            <ToastMotion motionKey={toast} from="bottom" className="mt-3 max-w-[90vw]">
+              <ToastBanner compact variant="warning" message={toast} />
+            </ToastMotion>
+          )}
+        </AnimatePresence>
 
         {errorMsg && (
           <div className="mt-3 text-rose-400 text-xs sm:text-sm font-medium bg-rose-500/10 border border-rose-500/20 px-4 py-2 rounded-xl">

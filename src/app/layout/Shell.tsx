@@ -4,6 +4,7 @@ import { cn } from '../../shared/utils/cn';
 import { SplashScreen } from '../../features/core/SplashScreen';
 import { HamburgerMenu } from '../../features/core/HamburgerMenu';
 import { useSiteConfigStore } from '../../store/siteConfigStore';
+import { isModuleEnabled } from '../../config/modules';
 import { lazy, Suspense } from 'react';
 import Home from '../../pages/Home';
 import { GlobalModals } from '../../features/modals/GlobalModals';
@@ -11,6 +12,7 @@ import { PlayerAuthInit } from '../../features/auth/PlayerAuthInit';
 import { AccessDeniedPanel } from '../../features/auth/AccessDeniedPanel';
 import { usePlayerIdentityStore } from '../../store/usePlayerIdentityStore';
 import { lockBodyScroll } from '../../shared/utils/scrollLock';
+import { getCoupleDisplayName } from '../../shared/utils/siteMetadata';
 
 const RetroShell = lazy(() => import('../../features/retrospective-v2/components/RetroShell').then(m => ({ default: m.RetroShell })));
 const AudioEngine = lazy(() => import('../../features/player/AudioEngine').then(m => ({ default: m.AudioEngine })));
@@ -30,10 +32,17 @@ export function Shell() {
 
   // O site está pronto para renderizar assim que a configuração estiver disponível (do cache ou Firestore)
   const isReady = !!config;
+  const requirePrivateAccess = isModuleEnabled(config, 'enablePrivateAccess');
+  const isAccessGranted = !requirePrivateAccess || tokenStatus === 'authorized';
+  const showAccessDenied = requirePrivateAccess && tokenStatus === 'unauthorized';
 
-  const title = config?.couple
-    ? `${config.couple.partner1.name} & ${config.couple.partner2.name}`
-    : 'Kevin & Iara';
+  const enableMusic = isModuleEnabled(config, 'enableMusic');
+  const enableRetrospective = isModuleEnabled(config, 'enableRetrospective');
+  const enableSync = isModuleEnabled(config, 'enableSync');
+  const enableWordDuel = isModuleEnabled(config, 'enableWordDuel');
+  const enableUltimateTicTacToe = isModuleEnabled(config, 'enableUltimateTicTacToe');
+
+  const title = getCoupleDisplayName(config?.couple);
 
   // Se o usuário acessou diretamente uma rota de overlay (/quiz, /word-game, /devotional, etc.)
   // como primeira página da sessão (idx === 0), prepara a raiz '/' no histórico.
@@ -70,31 +79,33 @@ export function Shell() {
     <div className="min-h-screen bg-theme-bg text-theme-text transition-colors duration-700 font-sans relative">
       <PlayerAuthInit />
 
-      {/* Se o token não foi validado/autorizado e a verificação terminou */}
-      {tokenStatus === 'unauthorized' ? (
+      {/* Se o modo privado está ativo e o token não foi autorizado */}
+      {showAccessDenied ? (
         <AccessDeniedPanel />
       ) : (
         <>
           {/* Splash Screen fica sobreposto até terminar sua animação de saída */}
           {showSplash && (
             <SplashScreen
-              isReady={isReady && tokenStatus === 'authorized'}
+              isReady={isReady && isAccessGranted}
               onComplete={() => setShowSplash(false)}
               title={title}
             />
           )}
 
           {/* Renderiza o site por baixo apenas quando as configurações e autorização estiverem prontas. */}
-          {isReady && tokenStatus === 'authorized' && (
+          {isReady && isAccessGranted && (
             <div 
               className={cn(
                 "flex flex-col min-h-screen",
                 showSplash ? "pointer-events-none h-screen overflow-hidden" : ""
               )}
             >
-              <Suspense fallback={null}>
-                <RetroShell />
-              </Suspense>
+              {enableRetrospective && (
+                <Suspense fallback={null}>
+                  <RetroShell />
+                </Suspense>
+              )}
               
               <HamburgerMenu />
 
@@ -103,19 +114,35 @@ export function Shell() {
                 <Outlet />
               </main>
 
-              <Suspense fallback={null}>
-                <AudioEngine />
-              </Suspense>
+              {enableMusic && (
+                <Suspense fallback={null}>
+                  <AudioEngine />
+                </Suspense>
+              )}
               <GlobalModals />
-              <Suspense fallback={null}>
-                <ReturnToGameToast />
-                <SyncPresenceBeacon />
-                <SyncInviteToast />
-                <WordDuelInviteToast />
-                <ReturnToWordDuelToast />
-                <UltimateTicTacToeInviteToast />
-                <ReturnToUltimateTicTacToeToast />
-              </Suspense>
+              {(enableSync || enableWordDuel || enableUltimateTicTacToe) && (
+                <Suspense fallback={null}>
+                  {enableSync && (
+                    <>
+                      <ReturnToGameToast />
+                      <SyncPresenceBeacon />
+                      <SyncInviteToast />
+                    </>
+                  )}
+                  {enableWordDuel && (
+                    <>
+                      <WordDuelInviteToast />
+                      <ReturnToWordDuelToast />
+                    </>
+                  )}
+                  {enableUltimateTicTacToe && (
+                    <>
+                      <UltimateTicTacToeInviteToast />
+                      <ReturnToUltimateTicTacToeToast />
+                    </>
+                  )}
+                </Suspense>
+              )}
             </div>
           )}
         </>

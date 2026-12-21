@@ -4,6 +4,7 @@ import { Shell } from './layout/Shell';
 import { AdminShell } from './layout/AdminShell';
 import { ProtectedRoute } from '../features/auth/ProtectedRoute';
 import { AuthProvider } from '../features/auth/AuthContext';
+import { ModuleGuard } from '../features/modules/ModuleGuard';
 import { Spinner } from '../shared/ui/Spinner';
 
 // Lazy load pages
@@ -20,6 +21,7 @@ const MemoryGamePage = lazy(() => import('../features/games/memory/MemoryGamePag
 const SyncPage = lazy(() => import('../features/games/sync/SyncPage'));
 const RetrospectivePage = lazy(() => import('../features/retrospective-v2/RetrospectivePage'));
 const LoginPage = lazy(() => import('../features/auth/LoginPage'));
+const SalesBuilderPage = lazy(() => import('../features/sales-builder/SalesBuilderPage'));
 
 // Lazy load admin pages
 const AdminDashboard = lazy(() => import('../pages/admin/AdminDashboard'));
@@ -49,6 +51,22 @@ const SuspenseWrapper = ({ children }: { children: React.ReactNode }) => (
 
 export const router = createBrowserRouter([
   {
+    path: '/criar',
+    element: (
+      <SuspenseWrapper>
+        <SalesBuilderPage />
+      </SuspenseWrapper>
+    ),
+  },
+  {
+    path: '/vendas',
+    element: <Navigate to="/criar" replace />,
+  },
+  {
+    path: '/montar',
+    element: <Navigate to="/criar" replace />,
+  },
+  {
     path: '/',
     element: <Shell />,
     children: [
@@ -59,17 +77,21 @@ export const router = createBrowserRouter([
       {
         path: 'devotional',
         element: (
-          <SuspenseWrapper>
-            <DevotionalPage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableDevotional">
+            <SuspenseWrapper>
+              <DevotionalPage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
         path: 'quiz',
         element: (
-          <SuspenseWrapper>
-            <QuizPage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableQuiz">
+            <SuspenseWrapper>
+              <QuizPage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -79,9 +101,11 @@ export const router = createBrowserRouter([
       {
         path: 'word-game',
         element: (
-          <SuspenseWrapper>
-            <WordGamePage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableWordGame">
+            <SuspenseWrapper>
+              <WordGamePage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -91,9 +115,11 @@ export const router = createBrowserRouter([
       {
         path: 'word-duel',
         element: (
-          <SuspenseWrapper>
-            <WordDuelPage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableWordDuel">
+            <SuspenseWrapper>
+              <WordDuelPage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -103,9 +129,11 @@ export const router = createBrowserRouter([
       {
         path: 'ultimate-tic-tac-toe',
         element: (
-          <SuspenseWrapper>
-            <UltimateTicTacToePage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableUltimateTicTacToe">
+            <SuspenseWrapper>
+              <UltimateTicTacToePage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -119,9 +147,11 @@ export const router = createBrowserRouter([
       {
         path: 'snake',
         element: (
-          <SuspenseWrapper>
-            <SnakePage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableSnake">
+            <SuspenseWrapper>
+              <SnakePage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -131,9 +161,11 @@ export const router = createBrowserRouter([
       {
         path: 'star-map',
         element: (
-          <SuspenseWrapper>
-            <StarMapPage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableStarMap">
+            <SuspenseWrapper>
+              <StarMapPage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -147,9 +179,11 @@ export const router = createBrowserRouter([
       {
         path: 'timeline',
         element: (
-          <SuspenseWrapper>
-            <TimelinePage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableTimeline">
+            <SuspenseWrapper>
+              <TimelinePage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -163,9 +197,11 @@ export const router = createBrowserRouter([
       {
         path: 'universe',
         element: (
-          <SuspenseWrapper>
-            <MilestonesPage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableMilestones">
+            <SuspenseWrapper>
+              <MilestonesPage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -179,9 +215,11 @@ export const router = createBrowserRouter([
       {
         path: 'memory-game',
         element: (
-          <SuspenseWrapper>
-            <MemoryGamePage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableMemoryGame">
+            <SuspenseWrapper>
+              <MemoryGamePage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -191,9 +229,11 @@ export const router = createBrowserRouter([
       {
         path: 'sync',
         element: (
-          <SuspenseWrapper>
-            <SyncPage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableSync">
+            <SuspenseWrapper>
+              <SyncPage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {
@@ -203,9 +243,11 @@ export const router = createBrowserRouter([
       {
         path: 'retrospective',
         element: (
-          <SuspenseWrapper>
-            <RetrospectivePage />
-          </SuspenseWrapper>
+          <ModuleGuard module="enableRetrospective">
+            <SuspenseWrapper>
+              <RetrospectivePage />
+            </SuspenseWrapper>
+          </ModuleGuard>
         ),
       },
       {

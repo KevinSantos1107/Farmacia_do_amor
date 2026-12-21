@@ -17,7 +17,7 @@ import { Button } from '../../shared/ui/Button';
 import { Input } from '../../shared/ui/Input';
 import { Spinner } from '../../shared/ui/Spinner';
 import { EmptyState } from '../../shared/ui/EmptyState';
-import { Modal } from '../../shared/ui/Modal';
+import { ConfirmModal } from '../../shared/ui/ConfirmModal';
 import { SideSheet } from '../../shared/ui/SideSheet';
 import { useToast } from '../../shared/ui/ToastProvider';
 import { AdminPageHeader } from './AdminPageHeader';
@@ -1170,33 +1170,16 @@ export default function AlbumEditor() {
         )}
 
         {/* Confirmation Dialog for Photo View */}
-        <Modal
+        <ConfirmModal
           isOpen={confirmDialog.isOpen}
           onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+          onConfirm={confirmDialog.onConfirm}
           title={confirmDialog.title}
-        >
-          <div className="space-y-4">
-            <p className="text-sm text-slate-400 leading-relaxed">{confirmDialog.message}</p>
-            <div className="flex gap-2 justify-end">
-              <Button
-                variant="secondary"
-                onClick={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
-                className="bg-slate-800 text-slate-300 hover:bg-slate-700 text-sm py-1.5 px-3"
-              >
-                {confirmDialog.cancelText || 'Cancelar'}
-              </Button>
-              <Button
-                onClick={confirmDialog.onConfirm}
-                className={cn(
-                  "text-white text-sm py-1.5 px-3",
-                  confirmDialog.isDestructive ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"
-                )}
-              >
-                {confirmDialog.confirmText || 'Confirmar'}
-              </Button>
-            </div>
-          </div>
-        </Modal>
+          message={confirmDialog.message}
+          confirmText={confirmDialog.confirmText || 'Confirmar'}
+          cancelText={confirmDialog.cancelText || 'Cancelar'}
+          variant={confirmDialog.isDestructive ? 'danger' : 'primary'}
+        />
       </div>
     );
   }
@@ -1472,33 +1455,16 @@ export default function AlbumEditor() {
       )}
 
       {/* Confirmation Dialog */}
-      <Modal
+      <ConfirmModal
         isOpen={confirmDialog.isOpen}
         onClose={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
+        onConfirm={confirmDialog.onConfirm}
         title={confirmDialog.title}
-      >
-        <div className="space-y-4">
-          <p className="text-sm text-slate-400 leading-relaxed">{confirmDialog.message}</p>
-          <div className="flex gap-2 justify-end">
-            <Button
-              variant="secondary"
-              onClick={() => setConfirmDialog({ ...confirmDialog, isOpen: false })}
-              className="bg-slate-800 text-slate-300 hover:bg-slate-700 text-sm py-1.5 px-3"
-            >
-              {confirmDialog.cancelText || 'Cancelar'}
-            </Button>
-            <Button
-              onClick={confirmDialog.onConfirm}
-              className={cn(
-                "text-white text-sm py-1.5 px-3",
-                confirmDialog.isDestructive ? "bg-red-600 hover:bg-red-700" : "bg-blue-600 hover:bg-blue-700"
-              )}
-            >
-              {confirmDialog.confirmText || 'Confirmar'}
-            </Button>
-          </div>
-        </div>
-      </Modal>
+        message={confirmDialog.message}
+        confirmText={confirmDialog.confirmText || 'Confirmar'}
+        cancelText={confirmDialog.cancelText || 'Cancelar'}
+        variant={confirmDialog.isDestructive ? 'danger' : 'primary'}
+      />
     </div>
   );
 }

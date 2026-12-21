@@ -3,7 +3,7 @@ import type { GameStats } from './types';
 import { usePlayerIdentityStore } from '../../../store/usePlayerIdentityStore';
 import { useSiteConfigStore } from '../../../store/siteConfigStore';
 import { getWordRecord, saveWordGameResult } from '../../../services/gameRecords';
-import { getPlayerIds } from '../../auth/playerIds';
+import { isConfiguredPlayer } from '../../auth/playerIds';
 import { MAX_ATTEMPTS } from './wordConstants';
 
 const INITIAL_STATS: GameStats = {
@@ -32,8 +32,7 @@ export function useWordStats() {
 
   // Sincroniza estatísticas do Firestore
   useEffect(() => {
-    const { p1Id, p2Id } = getPlayerIds(config);
-    if (player === p1Id || player === p2Id || player === 'kevin' || player === 'iara') {
+    if (isConfiguredPlayer(player, config)) {
       getWordRecord(player).then((record) => {
         if (record) {
           setStats({
@@ -56,12 +55,7 @@ export function useWordStats() {
     (isWin: boolean, attempts: number) => {
       const latestStats = statsRef.current;
       const currentPlayer = playerRef.current;
-      const { p1Id, p2Id } = getPlayerIds(config);
-      const isEligiblePlayer =
-        currentPlayer === p1Id ||
-        currentPlayer === p2Id ||
-        currentPlayer === 'kevin' ||
-        currentPlayer === 'iara';
+      const isEligiblePlayer = isConfiguredPlayer(currentPlayer, config);
 
       if (isWin) {
         const attemptIdx = attempts - 1;

@@ -3,7 +3,9 @@
  * e manifesto PWA de acordo com o nome do casal atual.
  */
 
-export const DEFAULT_COUPLE_NAME = 'Kevin & Iara';
+import { DEFAULT_SITE_ID, DEFAULT_SITE_NAME } from '../../config/defaults';
+
+export const DEFAULT_COUPLE_NAME = DEFAULT_SITE_NAME;
 
 export function getCoupleDisplayName(couple?: {
   partner1?: { name?: string };
@@ -71,7 +73,7 @@ export function applySiteMetadata(coupleName: string, siteId?: string, descripti
   // Atualiza dinamicamente o Web App Manifest (PWA) para que o download/instalação
   // utilize sempre o nome atualizado do casal
   try {
-    const manifestUrl = `/api/manifest?name=${encodeURIComponent(title)}&site=${encodeURIComponent(siteId || 'meu-site')}`;
+    const manifestUrl = `/api/manifest?name=${encodeURIComponent(title)}&site=${encodeURIComponent(siteId || DEFAULT_SITE_ID)}`;
     const existingLink = document.querySelector('link[rel="manifest"]');
     if (existingLink) {
       if (existingLink.getAttribute('href') !== manifestUrl) {

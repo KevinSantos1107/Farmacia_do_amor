@@ -23,18 +23,14 @@ export function useFocusTrap(
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const container = containerRef.current;
 
-    // Move o foco para o primeiro elemento focável (ou para o próprio container)
+    // Move o foco para o próprio container ao abrir (evita anel de foco automático no botão X)
+    // enquanto mantém Tab / Shift+Tab presos dentro do diálogo.
     const focusTimer = window.setTimeout(() => {
       if (!container) return;
-      const focusables = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-      if (focusables.length > 0) {
-        focusables[0].focus();
-      } else {
-        if (!container.hasAttribute('tabindex')) {
-          container.setAttribute('tabindex', '-1');
-        }
-        container.focus();
+      if (!container.hasAttribute('tabindex')) {
+        container.setAttribute('tabindex', '-1');
       }
+      container.focus({ preventScroll: true });
     }, 0);
 
     const handleKeyDown = (e: KeyboardEvent) => {

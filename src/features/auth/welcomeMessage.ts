@@ -124,16 +124,17 @@ export function getWelcomeMessage(
     birthDate = config.couple.partner2.birthDate || '';
     gender = config.couple.partner2.gender || 'F';
   } else {
-    // Visitor or legacy fallback
+    // Visitor or legacy fallback (apenas para compatibilidade do site legado 'meu-site')
     const p1IdLegacy = config.couple.partner1.name.toLowerCase();
     const p2IdLegacy = config.couple.partner2.name.toLowerCase();
-    
-    if (playerId === p1IdLegacy || playerId === 'kevin') {
+    const isLegacySite = config.id === 'meu-site';
+
+    if (playerId === p1IdLegacy || (isLegacySite && playerId === 'kevin')) {
       name = config.couple.partner1.name;
       isPartner1 = true;
       birthDate = config.couple.partner1.birthDate || '';
       gender = config.couple.partner1.gender || 'M';
-    } else if (playerId === p2IdLegacy || playerId === 'iara') {
+    } else if (playerId === p2IdLegacy || (isLegacySite && playerId === 'iara')) {
       name = config.couple.partner2.name;
       birthDate = config.couple.partner2.birthDate || '';
       gender = config.couple.partner2.gender || 'F';

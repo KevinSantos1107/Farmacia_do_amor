@@ -28,7 +28,11 @@ async function verifyAuthToken(authHeaderOrToken: string | undefined): Promise<V
   const token = authHeaderOrToken.startsWith('Bearer ') ? authHeaderOrToken.slice(7).trim() : authHeaderOrToken.trim();
   if (!token) return null;
 
-  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || 'kevin-iara-site';
+  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID;
+  if (!projectId) {
+    console.error('[word-duel-guess] FIREBASE_PROJECT_ID não definido.');
+    return null;
+  }
   try {
     const verified = await jwtVerify(token, JWKS, {
       issuer: `https://securetoken.google.com/${projectId}`,
@@ -101,8 +105,12 @@ function getAdminFirestore(): Firestore {
         }
       }
       if (!loaded) {
+        const envProjectId = process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID;
+        if (!envProjectId) {
+          throw new Error('FIREBASE_PROJECT_ID não definido nas variáveis de ambiente.');
+        }
         adminApp = initializeApp({
-          projectId: process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || 'kevin-iara-site',
+          projectId: envProjectId,
         });
       }
     }
